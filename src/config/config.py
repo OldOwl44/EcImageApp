@@ -1,0 +1,59 @@
+import os
+import re
+from typing import List, Set
+
+from pydantic import BaseSettings, validator
+
+env = os.getenv("APP_ENV", "development").lower()
+env_file_map = {
+    "development": ".envs/.env.development",
+    "production": ".envs/.env.production",
+    "test": ".envs/.env.test",
+}
+env_path = env_file_map.get(env, ".envs/.env")
+
+if not os.path.exists(env_path):
+    raise FileNotFoundError(f"環境ファイル '{env_path}' が見つかりません")
+
+
+class Settings(BaseSettings):
+    debug: bool = False
+
+    image_root: str = "./assets"
+    image_extensions: List[str] = [".jpg", ".jpeg", ".png"]
+    max_images_per_group: int = 20
+    recursive_search: bool = True
+
+    output_rename_format: str = "{key}_{frame}.jpg"
+    frame_offset: int = 50
+
+    @validator("image_extensions")
+    def check_image_extensions(cls, v):
+        usable: Set[str] = {".jpg", ".jpeg", ".png", ".webp", ".pdf"}
+
+        upper = [ext for ext in v if re.search("[A-Z]", ext)]
+        invalid = [ext for ext in v if ext not in usable]
+
+        if upper or invalid:
+            raise ValueError(
+                f"拡張子のリストに不適切な値が含まれています: \
+                大文字={upper}, 無効={invalid}"
+            )
+
+        return v
+
+    class Config:
+        env_file = env_path
+
+
+try:
+    config = Settings()
+except FileNotFoundError as e:
+    print(f"[ERROR] 環境ファイルの読み込みに失敗しました: {e}")
+    exit(1)
+except ValueError as e:
+    print(f"[ERROR] 環境設定値に問題があります: {e}")
+    exit(1)
+except Exception as e:
+    print(f"[ERROR] 予期せぬエラーが発生しました: {e}")
+    exit(1)

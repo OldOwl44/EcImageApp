@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# 仮想環境、パッケージマネージャ
+.venv/
+.envs/*
+!.envs/.env.example
+
+# VSCode
+.vscode/
+
+# OS一時ファイル
+.DS_Store
+Thumbs.db
+
+# その他
+*.log
+*.tmp
+*.bak

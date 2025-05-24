@@ -1,0 +1,14 @@
+name: ec-image-sort-env
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pillow
+  - pip
+  - black
+  - ruff
+  - mypy
+  - pip:
+    - dearpygui
+    - python-dotenv
+    - pydantic[dotenv]
