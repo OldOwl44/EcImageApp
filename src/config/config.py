@@ -2,7 +2,8 @@ import os
 import re
 from typing import List, Set
 
-from pydantic import BaseSettings, validator
+from pydantic import field_validator
+from pydantic_settings import BaseSettings
 
 env = os.getenv("APP_ENV", "development").lower()
 env_file_map = {
@@ -27,7 +28,15 @@ class Settings(BaseSettings):
     output_rename_format: str = "{key}_{frame}.jpg"
     frame_offset: int = 50
 
-    @validator("image_extensions")
+    @field_validator("image_extensions", mode='before')
+    @classmethod
+    def split_image_extensions(cls, v):
+        if isinstance(v, str):
+            return [ext.strip() for ext in v.split(",")]
+        return v
+
+    @field_validator("image_extensions")
+    @classmethod
     def check_image_extensions(cls, v):
         usable: Set[str] = {".jpg", ".jpeg", ".png", ".webp", ".pdf"}
 

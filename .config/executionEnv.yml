@@ -12,3 +12,4 @@ dependencies:
     - dearpygui
     - python-dotenv
     - pydantic[dotenv]
+    - pydantic-settings
