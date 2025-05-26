@@ -1,9 +1,9 @@
 import os
 import re
-from typing import List, Set
+from typing import Annotated, List, Set
 
 from pydantic import field_validator
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 env = os.getenv("APP_ENV", "development").lower()
 env_file_map = {
@@ -18,26 +18,25 @@ if not os.path.exists(env_path):
 
 
 class Settings(BaseSettings):
+    app_env: str = 'development'
     debug: bool = False
 
     image_root: str = "./assets"
-    image_extensions: List[str] = [".jpg", ".jpeg", ".png"]
+    image_extensions: Annotated[List[str], NoDecode] = [".jpg", ".jpeg", ".png"]
     max_images_per_group: int = 20
     recursive_search: bool = True
 
     output_rename_format: str = "{key}_{frame}.jpg"
     frame_offset: int = 50
 
-    @field_validator("image_extensions", mode='before')
+    @field_validator('image_extensions', mode='before')
     @classmethod
-    def split_image_extensions(cls, v):
-        if isinstance(v, str):
-            return [ext.strip() for ext in v.split(",")]
-        return v
+    def split_image_extensions(cls, v) -> List[str]:
+        return [ext.strip() for ext in v.split(',')]
 
     @field_validator("image_extensions")
     @classmethod
-    def check_image_extensions(cls, v):
+    def check_image_extensions(cls, v) -> List[str]:
         usable: Set[str] = {".jpg", ".jpeg", ".png", ".webp", ".pdf"}
 
         upper = [ext for ext in v if re.search("[A-Z]", ext)]
@@ -50,10 +49,11 @@ class Settings(BaseSettings):
             )
 
         return v
-
-    class Config:
-        env_file = env_path
-
+    
+    model_config = SettingsConfigDict(
+        env_file=env_path,
+        env_parse_delimited={"image_extensions": ","}
+    ) # type: ignore
 
 try:
     config = Settings()
