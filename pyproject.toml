@@ -22,7 +22,7 @@ exclude = [
     ".devcontainer",
     "assets"
 ]
-src = ["src"]
+src = ["app"]
 lint.select = ["E", "F", "I"]
 
 [tool.mypy]
@@ -30,4 +30,4 @@ python_version = 3.11
 strict = true
 ignore_missing_imports = true
 exclude = '(assets|\.devcontainer|\.config)/'
-files = ["src"]
+files = ["app"]

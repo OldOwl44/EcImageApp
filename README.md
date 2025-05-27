@@ -1,0 +1,1 @@
+- フォント "NOTONOTO-Regular" のライセンスは `licenses/fonts/LICENSE_NOTONOTO-Regular.txt` を参照してください（SIL OFL v1.1）。

@@ -1,6 +1,6 @@
 {
     "name": "EcImageApp Container",
-    "build" :{
+    "build": {
         "dockerfile": "./Dockerfile",
         "context": ".."
     },
@@ -32,10 +32,10 @@
     },
     "postCreateCommand": "micromamba run -n ec-image-sort-env pip install --upgrade pip",
     "mounts": [
-    "source=${localWorkspaceFolder},target=/app,type=bind"
-  ],
-  "remoteUser": "vscode",
-  "containerEnv": {
-    "APP_ENV": "development"
-  }
+        "source=${localWorkspaceFolder},target=/app,type=bind"
+    ],
+    "remoteUser": "vscode",
+    "containerEnv": {
+        "APP_ENV": "development"
+    }
 }
