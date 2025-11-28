@@ -1,13 +1,10 @@
-import os
+from pathlib import Path
 
 import dearpygui.dearpygui as dpg
+from ec_image.config.config import config
 
-# from config import config
-
-CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
-FONT_PATH = os.path.abspath(
-    os.path.join(CURRENT_DIR, "..", ".assets", "fonts", "NOTONOTO-Regular.ttf")
-)
+PROJECT_ROOT = Path(__file__).resolve().parent
+FONT_PATH = PROJECT_ROOT / ".assets" / "fonts" / "NOTONOTO-Regular.ttf"
 
 
 def folder_callback(sender, app_data):
@@ -19,7 +16,7 @@ dpg.create_context()
 
 with dpg.font_registry():
     with dpg.font(
-        FONT_PATH,
+        str(FONT_PATH),
         18,
     ) as font1:
         dpg.add_font_range_hint(dpg.mvFontRangeHint_Default)
@@ -35,7 +32,7 @@ with dpg.file_dialog(
     directory_selector=True,
     show=False,
     callback=folder_callback,
-    tag="dir_dialog",
+    tag=config.dir_dialog_tag,
     width=600,
     height=400,
 ):

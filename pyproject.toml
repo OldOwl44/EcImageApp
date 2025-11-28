@@ -15,13 +15,7 @@ exclude = '''
 [tool.ruff]
 line-length = 88
 target-version = "py311"
-exclude = [
-    ".git",
-    ".venv",
-    ".config",
-    ".devcontainer",
-    "assets"
-]
+exclude = [".git", ".venv", ".config", ".devcontainer", "assets"]
 src = ["app"]
 lint.select = ["E", "F", "I"]
 

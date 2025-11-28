@@ -1,6 +1,6 @@
 import os
 import re
-from typing import Annotated, List, Set
+from typing import Annotated, List, Set, Tuple
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -18,21 +18,25 @@ if not os.path.exists(env_path):
 
 
 class Settings(BaseSettings):
-    app_env: str = 'development'
+    app_env: str = "development"
     debug: bool = False
+
+    dir_dialog_tag: str = "dir_dialog"
+    main_window_tag: str = "main_window"
 
     image_root: str = "./assets"
     image_extensions: Annotated[List[str], NoDecode] = [".jpg", ".jpeg", ".png"]
-    max_images_per_group: int = 20
+    group_size: int = 20
     recursive_search: bool = True
+    thumb_size: Annotated[Tuple[int, int], NoDecode] = (80, 80)
 
     output_rename_format: str = "{key}_{frame}.jpg"
     frame_offset: int = 50
 
-    @field_validator('image_extensions', mode='before')
+    @field_validator("image_extensions", mode="before")
     @classmethod
     def split_image_extensions(cls, v) -> List[str]:
-        return [ext.strip() for ext in v.split(',')]
+        return [ext.strip() for ext in v.split(",")]
 
     @field_validator("image_extensions")
     @classmethod
@@ -49,11 +53,22 @@ class Settings(BaseSettings):
             )
 
         return v
-    
-    model_config = SettingsConfigDict(
-        env_file=env_path,
-        env_parse_delimited={"image_extensions": ","}
-    ) # type: ignore
+
+    @field_validator("thumb_size", mode="before")
+    @classmethod
+    def split_thumb_size(cls, v) -> Tuple[int, int]:
+        if isinstance(v, str):
+            parts = [p.strip() for p in v.split(",")]
+            if len(parts) != 2:
+                raise ValueError(
+                    "thumb_size は '幅,高さ' の形式で指定してください。(例: 80,80)"
+                )
+            return (int(parts[0]), int(parts[1]))
+
+        raise ValueError(f"thumb_size の値を解決できませんでした: {v!r}")
+
+    model_config = SettingsConfigDict(env_file=env_path)  # type: ignore
+
 
 try:
     config = Settings()
