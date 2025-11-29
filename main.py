@@ -2,74 +2,42 @@ from pathlib import Path
 
 import dearpygui.dearpygui as dpg
 from ec_image.config.config import config
-
-PROJECT_ROOT = Path(__file__).resolve().parent
-FONT_PATH = PROJECT_ROOT / ".assets" / "fonts" / "NOTONOTO-Regular.ttf"
-
-
-def folder_callback(sender, app_data):
-    folder_path = app_data["file_path_name"]
-    print(f"選択されたフォルダ: {folder_path}")
+from ec_image.interface.window import (
+    build_main_window,
+    register_file_dialog,
+    register_fonts,
+)
 
 
-dpg.create_context()
+def main() -> None:
+    project_root = Path(__file__).resolve().parent
 
-with dpg.font_registry():
-    with dpg.font(
-        str(FONT_PATH),
-        18,
-    ) as font1:
-        dpg.add_font_range_hint(dpg.mvFontRangeHint_Default)
-        dpg.add_font_range_hint(dpg.mvFontRangeHint_Japanese)
+    # DearPyGui コンテキスト作成
+    dpg.create_context()
 
-with dpg.texture_registry():
-    width, height, channels, data = dpg.load_image(
-        "E:/Users/livea/projects/EcImageSortApp/.assets/sample_images/subdir_1/top_5109133557738_top.jpg"
-    )
-    texture_id = dpg.add_static_texture(width, height, data, tag="main_image")
+    # フォント登録
+    font = register_fonts(project_root, config)
 
-with dpg.file_dialog(
-    directory_selector=True,
-    show=False,
-    callback=folder_callback,
-    tag=config.dir_dialog_tag,
-    width=600,
-    height=400,
-):
-    dpg.add_file_extension("", color=(255, 255, 255, 255))
+    # フォルダ選択ダイアログ登録
+    register_file_dialog(config)
 
-with dpg.window(
-    label="Ec Image Sort App",
-    pos=(0, 0),
-    no_move=True,
-    no_resize=True,
-    no_collapse=True,
-    no_close=True,
-) as main_window:
-    with dpg.table(header_row=False, resizable=True):
-        dpg.add_table_column(width_fixed=True, init_width_or_weight=300)
-        dpg.add_table_column(width_stretch=True, init_width_or_weight=1)
-        dpg.add_table_column(width_fixed=True, init_width_or_weight=200)
+    # メインウィンドウ作成
+    main_window = build_main_window(config)
 
-        with dpg.table_row():
-            with dpg.child_window():
-                dpg.add_text("操作パネル")
-                dpg.add_separator
-                dpg.add_button(
-                    label="フォルダを開く", callback=lambda: dpg.show_item("dir_dialog")
-                )
-            with dpg.child_window():
-                dpg.add_text("画像プレビュー")
-            with dpg.child_window():
-                dpg.add_text("未仕分け画像")
+    # フォントを全体に適用
+    dpg.bind_font(font)
 
-    dpg.bind_font(font1)
+    # メインウィンドウをビューポートに追随させる
+    dpg.set_primary_window(main_window, True)
 
-dpg.set_primary_window(main_window, True)
+    # ビューポート作成、実行
+    dpg.create_viewport(title="Ec Image Operation", width=1250, height=850)
+    dpg.setup_dearpygui()
+    dpg.show_viewport()
 
-dpg.create_viewport(title="Ec Image Sort App", width=1250, height=850)
-dpg.setup_dearpygui()
-dpg.show_viewport()
+    dpg.start_dearpygui()
+    dpg.destroy_context()
 
-dpg.start_dearpygui()
-dpg.destroy_context()
+
+if __name__ == "__main__":
+    main()

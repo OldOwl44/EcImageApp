@@ -20,9 +20,9 @@ USER vscode
 
 WORKDIR /app
 
-COPY .config/executionEnv.yml /tmp/executionEnv.yml
+COPY .config/environment.yml /tmp/environment.yml
 
-RUN micromamba create -y -f /tmp/executionEnv.yml -n ec-image-sort-env
+RUN micromamba create -y -f /tmp/environment.yml -n ec-image-sort-env
 
 ENV MAMBA_DEFAULT_ENV=ec-image-sort-env
 ENV PATH=/opt/conda/envs/ec-image-sort-env/bin:$PATH

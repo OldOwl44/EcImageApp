@@ -1,0 +1,25 @@
+EcImageSortApp:
+  - assets:
+    - fonts:
+      - NOTONOTO-Regular.ttf
+  - .config:
+    - environment.yml
+  - .envs:
+    - .env.development
+    - .env.example
+  - ec_image:
+    - __init__.py
+    - config:
+      - __init__.py
+      - config.py
+    - interface:
+      - __init__.py
+      - window.py
+  - licenses:
+    - fonts:
+      - LICENSE_NOTONOTO-Regular.txt
+  - main.py
+  - .gitignore
+  - README.md
+  - pyproject.toml
+  - architecture.yml

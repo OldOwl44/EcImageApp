@@ -21,10 +21,12 @@ class Settings(BaseSettings):
     app_env: str = "development"
     debug: bool = False
 
+    fonts_dir: str = "./fonts"
+    image_dir: str = "./assets"
+
     dir_dialog_tag: str = "dir_dialog"
     main_window_tag: str = "main_window"
 
-    image_root: str = "./assets"
     image_extensions: Annotated[List[str], NoDecode] = [".jpg", ".jpeg", ".png"]
     group_size: int = 20
     recursive_search: bool = True

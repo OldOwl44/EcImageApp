@@ -16,12 +16,12 @@ exclude = '''
 line-length = 88
 target-version = "py311"
 exclude = [".git", ".venv", ".config", ".devcontainer", "assets"]
-src = ["app"]
+src = ["ec_image"]
 lint.select = ["E", "F", "I"]
 
 [tool.mypy]
-python_version = 3.11
+python_version = "3.11"
 strict = true
 ignore_missing_imports = true
 exclude = '(assets|\.devcontainer|\.config)/'
-files = ["app"]
+files = ["ec_image"]

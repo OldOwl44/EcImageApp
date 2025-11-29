@@ -15,7 +15,7 @@ __pycache__/
 Thumbs.db
 
 # テスト用ダミー素材
-.assets/sample_images/*
+assets/sample_images/*
 
 # その他
 test/
