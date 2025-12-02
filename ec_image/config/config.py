@@ -5,6 +5,7 @@ from typing import Annotated, List, Set, Tuple
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+# * ----- 設定を読み込む env ファイルを決定する ----- *
 env = os.getenv("APP_ENV", "development").lower()
 env_file_map = {
     "development": ".envs/.env.development",
@@ -17,11 +18,12 @@ if not os.path.exists(env_path):
     raise FileNotFoundError(f"環境ファイル '{env_path}' が見つかりません")
 
 
+# * ----- 設定読み込み用クラスを定義 ----- *
 class Settings(BaseSettings):
     app_env: str = "development"
     debug: bool = False
 
-    fonts_dir: str = "./fonts"
+    fonts_dir: str = "./assets/fonts"
     image_dir: str = "./assets"
 
     dir_dialog_tag: str = "dir_dialog"
@@ -72,6 +74,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=env_path)  # type: ignore
 
 
+# * ----- 設定読み込みクラスをインスタンス化 ----- *
 try:
     config = Settings()
 except FileNotFoundError as e:
