@@ -4,7 +4,6 @@ import dearpygui.dearpygui as dpg
 from ec_image.config.config import config
 from ec_image.interface.window import (
     build_main_window,
-    register_file_dialog,
     register_fonts,
 )
 
@@ -17,9 +16,6 @@ def main() -> None:
 
     # フォント登録
     font = register_fonts(project_root, config)
-
-    # フォルダ選択ダイアログ登録
-    register_file_dialog(config)
 
     # メインウィンドウ作成
     main_window = build_main_window(config)

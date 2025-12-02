@@ -26,7 +26,6 @@ class Settings(BaseSettings):
     fonts_dir: str = "./assets/fonts"
     image_dir: str = "./assets"
 
-    dir_dialog_tag: str = "dir_dialog"
     main_window_tag: str = "main_window"
 
     image_extensions: Annotated[List[str], NoDecode] = [".jpg", ".jpeg", ".png"]

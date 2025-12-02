@@ -24,28 +24,58 @@ def register_fonts(project_root: Path, config: Settings) -> int:
     return font1  # type: ignore[return-value]
 
 
-def folder_callback(sender: int, app_data: dict[str, Any]) -> None:
+def folder_select_dialog() -> Path | None:
     """
-    フォルダ選択ダイアログのコールバック
+    Windows ネイティブのフォルダ選択ダイアログを開いて Path を返す
     """
-    folder_path = app_data["file_path_name"]
-    print(f"選択されたフォルダ: {folder_path}")
-    # TODO: ここで画像スキャン、グループ化処理に渡す
+    root = tk.Tk()
+    root.withdraw()
+
+    folder = filedialog.askdirectory(title="画像フォルダを選択してください")
+
+    root.destroy()
+
+    if not folder:
+        return None
+
+    return Path(folder)
 
 
-def register_file_dialog(config: Settings) -> None:
+def on_click_open_folder(
+    sender: int, app_data: dict[str, Any], config: Settings
+) -> None:
+    folder = folder_select_dialog()
+    if folder is None:
+        print("フォルダ選択がキャンセルされました")
+        return
+
+    print(f"選択されたフォルダ: {folder}")
+    # TODO: ここで画像スキャン・グループ化処理へパスを渡す
+
+
+def add_image_group_row(jan_code: str) -> None:
     """
-    フォルダ選択用の file_dialog を登録する
+    1JAN 分のプレビュー行を追加する
     """
-    with dpg.file_dialog(
-        directory_selector=True,
-        show=False,
-        callback=folder_callback,
-        tag=config.dir_dialog_tag,
-        width=600,
-        height=400,
-    ):
-        dpg.add_file_extension("", color=(255, 255, 255, 255))
+
+    # グループ全体
+    with dpg.child_window(border=True, autosize_x=True, height=180):
+        # JAN 表示
+        dpg.add_text(jan_code)
+
+        # 画像プレビューコンテナ
+        with dpg.child_window(
+            autosize_x=True, height=130, horizontal_scrollbar=True, border=False
+        ):
+            # 画像アイテム
+            with dpg.group(horizontal=True):
+                for label in [f"EC{i}" for i in range(1, 21)]:
+                    if label != "EC1":
+                        dpg.add_spacer(width=8)
+                    with dpg.group():
+                        dpg.add_text(label)
+
+                        dpg.add_button(label="", width=80, height=80)
 
 
 def build_main_window(config: Settings) -> int:
@@ -70,14 +100,29 @@ def build_main_window(config: Settings) -> int:
                 with dpg.child_window():
                     dpg.add_text("操作パネル")
                     dpg.add_separator()
-                    dpg.add_button(
-                        label="フォルダを開く",
-                        callback=lambda: dpg.show_item(config.dir_dialog_tag),
-                    )
+                    with dpg.group(tag="operation_menu"):
+                        dpg.add_spacer(height=4)
+                        dpg.add_button(
+                            label="フォルダを開く",
+                            callback=lambda s, a: on_click_open_folder(s, a, config),
+                        )
+                        dpg.add_spacer(height=4)
+                        dpg.add_checkbox(
+                            label="複数JANファイル: 複製", tag="some_jan_copy"
+                        )
+                        dpg.add_spacer(height=4)
+                        dpg.add_checkbox(label="コピーを保存", tag="copy_when_save")
 
                 with dpg.child_window():
                     dpg.add_text("画像プレビュー")
+                    dpg.add_separator()
                     # TODO: ここにグループ表示、サムネイル配置をついかする
+                    with dpg.child_window(
+                        autosize_x=True, autosize_y=True, border=False
+                    ):
+                        with dpg.group():
+                            for jan in [f"12345678901{i:2}" for i in range(1, 20)]:
+                                add_image_group_row(jan)
 
                 with dpg.child_window():
                     dpg.add_text("未仕分け画像")
