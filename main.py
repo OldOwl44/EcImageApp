@@ -2,10 +2,8 @@ from pathlib import Path
 
 import dearpygui.dearpygui as dpg
 from ec_image.config.config import config
-from ec_image.interface.window import (
-    build_main_window,
-    register_fonts,
-)
+from ec_image.config.register import register_empty_texture, register_fonts
+from ec_image.interface.window import build_main_window
 
 
 def main() -> None:
@@ -16,6 +14,10 @@ def main() -> None:
 
     # フォント登録
     font = register_fonts(project_root, config)
+
+    # テクスチャレジストリ作成
+    with dpg.texture_registry(tag="texture_registry"):
+        register_empty_texture()
 
     # メインウィンドウ作成
     main_window = build_main_window(config)

@@ -15,6 +15,10 @@ EcImageSortApp:
     - interface:
       - __init__.py
       - window.py
+    - image_processing:
+      - __init__.py
+      - image_loader.py
+      - save_logic.py
   - licenses:
     - fonts:
       - LICENSE_NOTONOTO-Regular.txt
