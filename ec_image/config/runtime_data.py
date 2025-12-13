@@ -18,3 +18,4 @@ jan_list: list[str] = []
 current_slot_layouts: dict[str, JanSlotLayout] = {}
 
 current_first_visible_index: int = 0
+jan_scroll_x: dict[str, float] = {}

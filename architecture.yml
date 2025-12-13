@@ -12,13 +12,16 @@ EcImageSortApp:
     - config:
       - __init__.py
       - config.py
+      - register.py
+      - runtime_data.py
     - interface:
       - __init__.py
       - window.py
     - image_processing:
       - __init__.py
       - image_loader.py
-      - save_logic.py
+      - slot_assign.py
+      - render.py
   - licenses:
     - fonts:
       - LICENSE_NOTONOTO-Regular.txt

@@ -9,25 +9,39 @@ import dearpygui.dearpygui as dpg
 
 import ec_image.config.runtime_data as rd
 from ec_image.config.config import Settings
+
+# from ec_image.config.config import config as global_config
 from ec_image.image_processing.image_loader import (
     ImageRecord,
     get_thumbnail_texture,
     group_by_jan_for_preview,
     scan_images,
 )
+from ec_image.image_processing.render import (
+    sync_drag_payload_for_slots,
+    update_slot_textures_for_jan,
+)
 from ec_image.image_processing.slot_assign import assign_slots_for_jan
-
-current_jan_groups: dict[str, list[ImageRecord]] = {}
-current_no_key_records: list[ImageRecord] = []
-current_scan_root: Path | None = None
-
-current_first_visible_index: int = 0
 
 
 def render_visible_groups():
     if not rd.jan_list:
         dpg.delete_item("preview_container", children_only=True)
         return
+
+    saved_scroll_x: dict[str, float] = {}
+
+    for jan in rd.jan_list:
+        scroll_tag = f"jan_scroll::{jan}"
+        if dpg.does_item_exist(scroll_tag):
+            print(f"saved_scroll: try {dpg.does_item_exist(scroll_tag)}")
+            try:
+                saved_scroll_x[jan] = dpg.get_x_scroll(scroll_tag)
+            except Exception as e:
+                print(f"[WARN] get_x_scroll 失敗: {scroll_tag} ({e})")
+
+    rd.jan_scroll_x = saved_scroll_x
+    print(f"jan_scroll_x: {rd.jan_scroll_x}")
 
     dpg.delete_item("preview_container", children_only=True)
 
@@ -60,8 +74,6 @@ def on_click_open_folder(
     「フォルダを開く」ボタン押下時の処理:
     画像を読み込み、モジュール変数に保持する
     """
-    global current_jan_groups, current_no_key_records
-    global current_scan_root, current_first_visible_index
 
     folder = folder_select_dialog()
     if folder is None:
@@ -78,10 +90,10 @@ def on_click_open_folder(
     jan_groups, no_key = group_by_jan_for_preview(records, some_jan)
 
     rd.current_records = records
-    current_jan_groups = jan_groups
-    current_no_key_records = no_key
-    current_scan_root = folder
-    current_first_visible_index = 0
+    rd.current_jan_groups = jan_groups
+    rd.current_no_key_records = no_key
+    rd.current_scan_root = folder
+    rd.current_first_visible_index = 0
     rd.jan_list = sorted(jan_groups.keys())
 
     rd.current_slot_layouts = {}
@@ -98,45 +110,67 @@ def on_click_open_folder(
     render_visible_groups()
 
 
-def on_slot_drop(sender: int, app_data: Any, user_data: dict[str, Any]) -> None:
+def on_slot_drop(sender: int, app_data: Any) -> None:
     """ドロップ先の枠で呼ばれるコールバック
 
     description
 
     Args:
+        sender: ドロップ先スロットの tag ("{jan}:{slot}")
         app_data: ドラック元が add_drag_payload で渡した drag_data
-        user_data: ドロップ先(枠)側に埋め込んだ情報
+            {"jan": str, "slot": int} を想定
     """
+    print(f"on_slot_drop: sender={sender}, app_data={app_data}")
 
     # ドラッグ元情報
     src_jan = app_data.get("jan")
     src_slot = app_data.get("slot")
 
     # ドロップ先情報
-    dst_jan = user_data.get("jan")
-    dst_slot = user_data.get("slot")
+    try:
+        sender_tag = str(sender)
+        dst_jan, dst_slot_str = sender_tag.split(":")
+        dst_slot = int(dst_slot_str)
+    except Exception as e:
+        print(f"[WARN] sender タグの解析に失敗しました: {sender} ({e})")
+        return
 
-    if src_jan is None or dst_jan is None or src_slot is None:
+    if src_jan is None or src_slot is None:
         return
 
     # 同じJAN同士だけ許可
     if src_jan != dst_jan:
-        print(f"[INFO] 異なるJANへのドラッグはできません: {src_jan} -> {dst_jan}")
+        print(f"[WARN] 異なるJANへのドラッグはできません: {src_jan} -> {dst_jan}")
+        return
+
+    # 同じスロットにドロップされたら何もしない
+    if src_slot == dst_slot:
         return
 
     layout = rd.current_slot_layouts.get(src_jan)
     if layout is None:
         return
 
-    # スロットの中身入れ替え
-    # if dst_slot is None:
+    slots = layout.slots
+    src_rec = slots.get(src_slot)
+    dst_rec = slots.get(dst_slot)
 
-    # src_rec = layout.slots.get(src_slot)
-    # dst_rec = layout.slots.get(dst_slot)
-    # layout.slots[src_slot], layout.slots[dst_slot] = dst_rec, src_rec
+    slots[src_slot], slots[dst_slot] = dst_rec, src_rec
 
-    # 中央カラムを再描画
-    render_visible_groups()
+    from ec_image.config.config import config as global_config
+
+    update_slot_textures_for_jan(
+        jan_code=src_jan,
+        slot_indices=[src_slot, dst_slot],
+        layout=layout,
+        config=global_config,
+    )
+    sync_drag_payload_for_slots(
+        jan_code=src_jan,
+        layout=layout,
+        slot_indices=[src_slot, dst_slot],
+        config=global_config,
+    )
 
 
 def add_image_group_row(
@@ -164,9 +198,15 @@ def add_image_group_row(
         # JAN 表示
         dpg.add_text(jan_code)
 
+        scroll_tag = f"jan_scroll::{jan_code}"
+
         # 画像プレビューコンテナ
         with dpg.child_window(
-            autosize_x=True, height=130, horizontal_scrollbar=True, border=False
+            autosize_x=True,
+            height=130,
+            horizontal_scrollbar=True,
+            border=False,
+            tag=scroll_tag,
         ):
             # 画像アイテム
             with dpg.group(horizontal=True):
@@ -196,15 +236,26 @@ def add_image_group_row(
                             height=thumb_h,
                             tag=slot_tag,
                             drop_callback=on_slot_drop,
-                            user_data={"jan": jan_code, "slot": ec_index},
-                        )
-
-                        # ドラッグ元設定
-                        dpg.add_drag_payload(
-                            parent=slot_tag,
-                            drag_data={"jan": jan_code, "slot": ec_index},
                             payload_type="EC_SLOT",
                         )
+
+                        if rec is not None:
+                            # ドラッグ元設定
+                            with dpg.drag_payload(
+                                parent=slot_tag,
+                                drag_data={"jan": jan_code, "slot": ec_index},
+                                payload_type="EC_SLOT",
+                            ):
+                                dpg.add_image(
+                                    texture_tag=tex_tag, width=thumb_w, height=thumb_h
+                                )
+
+        if jan_code in rd.jan_scroll_x:
+            print(f"set_x_scroll | jan_code: {jan_code}")
+            try:
+                dpg.set_x_scroll(scroll_tag, rd.jan_scroll_x[jan_code])
+            except Exception as e:
+                print(f"[WARN] set_x_scroll 失敗: {scroll_tag} ({e})")
 
 
 def build_main_window(config: Settings) -> int:
@@ -225,7 +276,6 @@ def build_main_window(config: Settings) -> int:
             dpg.add_table_column(width_fixed=True, init_width_or_weight=400)
 
             with dpg.handler_registry():
-                # dpg.add_mouse_wheel_handler(callback=on_preview_mouse_wheel)
                 pass
 
             with dpg.table_row():

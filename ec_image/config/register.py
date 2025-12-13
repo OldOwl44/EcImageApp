@@ -31,6 +31,10 @@ def register_fonts(project_root: Path, config: Settings) -> int:
 
 
 def register_empty_texture() -> None:
+    """ダミーテクスチャ登録
+
+    配置する画像のないスロット用のダミーテクスチャを作成し、登録する
+    """
     dpg.add_static_texture(
         1, 1, [0.85, 0.85, 0.85, 0.7], tag=rd.empty_tex_tag, parent="texture_registry"
     )
