@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 from dataclasses import dataclass
+from logging import getLogger
 from pathlib import Path
 from typing import Iterable
 
@@ -11,6 +12,8 @@ from PIL import Image
 
 import ec_image.config.runtime_data as rd
 from ec_image.config.config import Settings
+
+loader_logger = getLogger(__name__)
 
 JAN_PATTERN = re.compile(r"(?<!\d)(\d{13})(?!\d)")
 
@@ -60,7 +63,7 @@ def scan_images(root: Path, config: Settings) -> list[ImageRecord]:
             with Image.open(p) as img:
                 width, height = img.size
         except Exception as e:
-            print(f"[WARN] 画像を開けませんでした: {p} ({e})")
+            loader_logger.warning(f"画像を開けませんでした: {p} ({e})")
             continue
 
         if width < MIN_WIDTH or height < MIN_HEIGHT:
@@ -92,7 +95,7 @@ def get_thumbnail_texture(record: ImageRecord, config: Settings) -> int | str:
 
             raw = img.tobytes()
     except Exception as e:
-        print(f"[WARN] サムネイル生成に失敗しました: {path} ({e})")
+        loader_logger.warning(f"サムネイル生成に失敗しました: {path} ({e})")
         rd.texture_cache[path] = 0
         return 0
 

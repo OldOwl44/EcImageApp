@@ -1,5 +1,7 @@
 import os
 import re
+from logging import DEBUG, INFO, WARNING, FileHandler, Logger, StreamHandler, getLogger
+from logging.handlers import RotatingFileHandler
 from typing import Annotated, List, Set, Tuple
 
 from pydantic import field_validator
@@ -83,3 +85,12 @@ except ValueError as e:
 except Exception as e:
     print(f"[ERROR] 予期せぬエラーが発生しました: {e}")
     exit(1)
+
+
+def logger_setup(logger: Logger) -> None:
+    logger.setLevel(DEBUG)
+    f_handler = RotatingFileHandler(
+        "./log/application.log", maxBytes=4000, backupCount=10
+    )
+    if not any(isinstance(h, FileHandler) for h in logger.handlers):
+        logger.addHandler(f_handler)

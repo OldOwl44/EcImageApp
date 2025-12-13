@@ -1,9 +1,14 @@
+import logging.config
 from pathlib import Path
 
 import dearpygui.dearpygui as dpg
 from ec_image.config.config import config
 from ec_image.config.register import register_empty_texture, register_fonts
 from ec_image.interface.window import build_main_window
+from ec_image.logging.config import LOGGING_CONFIG
+
+logging.config.dictConfig(LOGGING_CONFIG)
+logger = logging.getLogger("ec_image")
 
 
 def main() -> None:

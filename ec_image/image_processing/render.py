@@ -75,12 +75,6 @@ def sync_drag_payload_for_slots(
         dpg.delete_item(slot_tag, children_only=True, slot=3)
 
         rec = layout.slots.get(idx)
-        # if rec is not None:
-        #     dpg.add_drag_payload(
-        #         parent=slot_tag,
-        #         drag_data={"jan": jan_code, "slot": idx},
-        #         payload_type="EC_SLOT",
-        #     )
 
         if rec is None:
             continue
@@ -93,4 +87,4 @@ def sync_drag_payload_for_slots(
             drag_data={"jan": jan_code, "slot": idx},
             payload_type="EC_SLOT",
         ):
-            dpg.add_image(texture_tag=tex_tag, width=w, height=h)
+            dpg.add_image(tex_tag, width=w, height=h)

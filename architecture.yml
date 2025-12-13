@@ -22,9 +22,13 @@ EcImageSortApp:
       - image_loader.py
       - slot_assign.py
       - render.py
+      - callback.py
+    - logging:
+      - config.py
   - licenses:
     - fonts:
       - LICENSE_NOTONOTO-Regular.txt
+  - log:
   - main.py
   - .gitignore
   - README.md
