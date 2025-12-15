@@ -1,0 +1,129 @@
+from __future__ import annotations
+
+import shutil
+from collections import defaultdict
+from dataclasses import dataclass
+from logging import getLogger
+from pathlib import Path
+
+import ec_image.config.runtime_data as rd
+from ec_image.config.config import Settings
+
+save_logger = getLogger(__name__)
+
+
+@dataclass(slots=True)
+class SaveTask:
+    src: Path
+    dst: Path
+    jan: str
+    slot: int
+
+
+def _safe_mkdir(path: Path) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+
+
+def _unique_path_reserved(path: Path, reserved: set[Path]) -> Path:
+    if path not in reserved and not path.exists():
+        reserved.add(path)
+        return path
+
+    stem, suffix = path.stem, path.suffix
+    i = 1
+    while True:
+        candidate = path.with_stem(f"{stem}_{i}{suffix}")
+        if candidate not in reserved and not candidate.exists():
+            reserved.add(candidate)
+            return candidate
+        i += 1
+
+
+def _format_name(config: Settings, *, jan: str, slot: int, src: Path) -> str:
+    frame = config.frame_offset + slot
+    format_str = config.output_rename_format
+
+    try:
+        name = format_str.format(
+            key=jan,
+            frame=frame,
+        )
+    except KeyError as e:
+        raise ValueError(
+            f"output_rename_format に未知のプレースフォルダが含まれています: {e}"
+        ) from e
+
+    if Path(name).suffix == "":
+        name = f"{name}{src.suffix.lower()}"
+
+    name = Path(name).name  # 安全のためファイル名のみ抽出
+
+    return name
+
+
+def save_current_layouts(
+    *,
+    save_root: Path,
+    config: Settings,
+    save_flat: bool,
+    copy_when_save: bool,
+) -> None:
+    _safe_mkdir(save_root)
+    reserved: set[Path] = set()
+
+    tasks: list[SaveTask] = []
+    for jan, layout in rd.current_slot_layouts.items():
+        if not rd.jan_selected.get(jan, True):
+            continue
+        for slot, rec in layout.slots.items():
+            if rec is None:
+                continue
+
+            src = rec.path
+            if not src.exists():
+                save_logger.warning(f"保存元ファイルが存在しません: {src}")
+                continue
+
+            name = _format_name(config, jan=jan, slot=slot, src=src)
+            dst = save_root / name if save_flat else save_root / jan / name
+
+            dst = _unique_path_reserved(dst, reserved)
+            tasks.append(SaveTask(src=src, dst=dst, jan=jan, slot=slot))
+
+    if not tasks:
+        save_logger.info("保存対象の画像はありません (slots が空です)")
+        return
+
+    tasks_by_src: dict[Path, list[SaveTask]] = defaultdict(list)
+    for task in tasks:
+        tasks_by_src[task.src].append(task)
+
+    if copy_when_save:
+        for task in tasks:
+            try:
+                _safe_mkdir(task.dst.parent)
+                shutil.copy2(task.src, task.dst)
+            except Exception:
+                save_logger.exception(f"コピー失敗: {task.src} -> {task.dst}")
+        save_logger.info(f"保存完了(コピー): {save_root}")
+        return
+
+    for src, src_tasks in tasks_by_src.items():
+        src_tasks.sort(key=lambda x: (x.jan, x.slot))
+
+        for task in src_tasks[:-1]:
+            try:
+                _safe_mkdir(task.dst.parent)
+                shutil.copy2(src, task.dst)
+            except Exception:
+                # ユーザー的には破壊的な操作なので、移動失敗と表示
+                save_logger.exception(f"移動失敗: {task.src} -> {task.dst}")
+
+        last = src_tasks[-1]
+        try:
+            _safe_mkdir(last.dst.parent)
+            shutil.move(src, last.dst)
+        except Exception:
+            save_logger.exception(f"移動失敗: {last.src} -> {last.dst}")
+
+    save_logger.info(f"保存完了(リネーム): {save_root}")

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import tkinter as tk
+from datetime import datetime
 from logging import getLogger
 from pathlib import Path
 from tkinter import filedialog
@@ -164,6 +165,43 @@ def on_slot_drop(sender: int, app_data: Any) -> None:
     )
 
 
+def select_save_root_dialog() -> Path | None:
+    root = tk.Tk()
+    root.withdraw()
+    folder = filedialog.askdirectory(title="保存先フォルダを選択してください")
+    root.destroy()
+    if not folder:
+        return None
+    return Path(folder)
+
+
+def on_click_save(sender: int, app_data: Any, user_data: Settings) -> None:
+    if rd.current_scan_root is None:
+        window_logger.error("読み込み元フォルダを取得できませんでした")
+        return
+
+    base = select_save_root_dialog()
+    if base is None:
+        window_logger.info("保存先フォルダ選択がキャンセルされました")
+        return
+
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    save_root = base / f"image_{stamp}"
+    save_root.mkdir(parents=True, exist_ok=True)
+
+    save_flat = bool(dpg.get_value("consolidate_save"))
+    copy_when_save = bool(dpg.get_value("copy_when_save"))
+
+    from ec_image.image_processing.save import save_current_layouts
+
+    save_current_layouts(
+        save_root=save_root,
+        config=user_data,
+        save_flat=save_flat,
+        copy_when_save=copy_when_save,
+    )
+
+
 def build_main_window(config: Settings) -> int:
     """
     メインウィンドウ(3カラムレイアウト)を作成して、ウィンドウIDを返す
@@ -204,7 +242,14 @@ def build_main_window(config: Settings) -> int:
                         dpg.add_spacer(height=4)
                         dpg.add_checkbox(label="コピーを保存", tag="copy_when_save")
                         dpg.add_spacer(height=4)
-                        dpg.add_button(label="保存", tag="save_image")
+                        dpg.add_checkbox(label="まとめて保存", tag="consolidate_save")
+                        dpg.add_spacer(height=4)
+                        dpg.add_button(
+                            label="保存",
+                            callback=on_click_save,
+                            user_data=config,
+                            tag="save_image",
+                        )
 
                 with dpg.child_window():
                     dpg.add_text("画像プレビュー")

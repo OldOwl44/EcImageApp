@@ -1,6 +1,6 @@
 import os
 import re
-from logging import DEBUG, INFO, WARNING, FileHandler, Logger, StreamHandler, getLogger
+from logging import DEBUG, FileHandler, Logger
 from logging.handlers import RotatingFileHandler
 from typing import Annotated, List, Set, Tuple
 

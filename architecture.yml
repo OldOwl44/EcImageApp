@@ -23,6 +23,7 @@ EcImageSortApp:
       - slot_assign.py
       - render.py
       - callback.py
+      - save.py
     - logging:
       - config.py
   - licenses:
