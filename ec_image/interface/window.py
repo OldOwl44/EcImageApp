@@ -11,6 +11,10 @@ import dearpygui.dearpygui as dpg
 
 import ec_image.config.runtime_data as rd
 from ec_image.config.config import Settings
+from ec_image.image_processing.callback import (
+    on_toggle_show_checked_only,
+    rebuild_visible_jans,
+)
 from ec_image.image_processing.image_loader import group_by_jan_for_preview, scan_images
 from ec_image.image_processing.render import (
     init_virtual_preview,
@@ -67,6 +71,10 @@ def on_click_open_folder(sender: int, app_data: Any, user_data: Settings) -> Non
     for jan in rd.jan_list:
         rd.jan_selected.setdefault(jan, True)
 
+    rd.visible_jan_list = list(rd.jan_list)
+    rd.checked_list_dirty = True
+    rebuild_visible_jans()
+
     rd.current_slot_layouts = {}
 
     for jan, imgs in jan_groups.items():
@@ -82,6 +90,9 @@ def on_click_open_folder(sender: int, app_data: Any, user_data: Settings) -> Non
         config=user_data,
         drop_callback=on_slot_drop,
     )
+    rd.row_selected = None
+    rd.right_dirty_overflow = True
+    rd.right_dirty_unassigned = True
 
 
 def on_slot_drop(sender: int, app_data: Any) -> None:
@@ -163,6 +174,7 @@ def on_slot_drop(sender: int, app_data: Any) -> None:
         slot_indices=[src_slot, dst_slot],
         config=cfg,
     )
+    rd.right_dirty_overflow = True
 
 
 def select_save_root_dialog() -> Path | None:
@@ -202,6 +214,14 @@ def on_click_save(sender: int, app_data: Any, user_data: Settings) -> None:
     )
 
 
+def on_right_tab_clicked(sender, app_data, user_data):
+    rd.active_right_tab = str(user_data)
+    if rd.active_right_tab == "overflow":
+        rd.right_dirty_overflow = True
+    else:
+        rd.right_dirty_unassigned = True
+
+
 def build_main_window(config: Settings) -> int:
     """
     メインウィンドウ(3カラムレイアウト)を作成して、ウィンドウIDを返す
@@ -237,7 +257,10 @@ def build_main_window(config: Settings) -> int:
                         )
                         dpg.add_spacer(height=4)
                         dpg.add_checkbox(
-                            label="チェックONのみ表示", tag="show_checked_only"
+                            label="チェックONのみ表示",
+                            tag="show_checked_only",
+                            callback=on_toggle_show_checked_only,
+                            user_data=config,
                         )
                         dpg.add_spacer(height=4)
                         dpg.add_checkbox(label="コピーを保存", tag="copy_when_save")
@@ -263,23 +286,63 @@ def build_main_window(config: Settings) -> int:
                         pass
 
                 with dpg.child_window(tag="right_column"):
-                    dpg.add_text("余剰画像", tag="label_overflow")
-                    with dpg.child_window(
-                        autosize_x=True,
-                        border=False,
-                        tag="overflow_container",
-                    ):
-                        pass
-
-                    dpg.add_separator(tag="separator_right_column")
-
-                    dpg.add_text("未仕分け画像", tag="label_unassigned")
-                    with dpg.child_window(
-                        autosize_x=True,
-                        height=300,
-                        border=False,
-                        tag="unassigned_container",
-                    ):
-                        pass
+                    with dpg.tab_bar(tag="right_tab_bar"):
+                        with dpg.tab(label="余剰画像", tag="tab_overflow"):
+                            with dpg.item_handler_registry(tag="tab_overflow_handler"):
+                                dpg.add_item_clicked_handler(
+                                    callback=on_right_tab_clicked,
+                                    user_data="overflow",
+                                )
+                            dpg.bind_item_handler_registry(
+                                "tab_overflow", "tab_overflow_handler"
+                            )
+                            with dpg.child_window(
+                                tag="overflow_container",
+                                autosize_x=True,
+                                autosize_y=True,
+                                border=False,
+                            ):
+                                pass
+                        with dpg.tab(label="未分類画像", tag="tab_unassigned"):
+                            with dpg.item_handler_registry(
+                                tag="tab_unassigned_handler"
+                            ):
+                                dpg.add_item_clicked_handler(
+                                    callback=on_right_tab_clicked,
+                                    user_data="unassigned",
+                                )
+                            dpg.bind_item_handler_registry(
+                                "tab_unassigned", "tab_unassigned_handler"
+                            )
+                            with dpg.child_window(
+                                tag="unassigned_container",
+                                autosize_x=True,
+                                autosize_y=True,
+                                border=False,
+                            ):
+                                pass
+                        with dpg.tab(label="JAN一覧", tag="tab_jan_list"):
+                            with dpg.item_handler_registry(tag="tab_jan_list_handler"):
+                                dpg.add_item_clicked_handler(
+                                    callback=on_right_tab_clicked,
+                                    user_data="jan_list",
+                                )
+                            dpg.bind_item_handler_registry(
+                                "tab_jan_list", "tab_jan_list_handler"
+                            )
+                            with dpg.child_window(
+                                tag="checked_jan_container",
+                                autosize_x=True,
+                                autosize_y=True,
+                                border=False,
+                            ):
+                                dpg.add_input_text(
+                                    tag="jan_list_textbox",
+                                    multiline=True,
+                                    readonly=True,
+                                    width=-1,
+                                    height=-1,
+                                    tab_input=True,
+                                )
 
     return main_window  # type: ignore[return-value]

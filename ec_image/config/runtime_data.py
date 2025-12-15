@@ -6,7 +6,17 @@ from ec_image.image_processing.slot_assign import JanSlotLayout
 empty_tex_tag: str = "tex::empty"
 
 jan_list: list[str] = []
+
+visible_jan_list: list[str] = []
+checked_jan_list: list[str] = []
+checked_list_dirty: bool = True
+
 jan_selected: dict[str, bool] = {}
+row_selected: str | None = None
+
+right_dirty_overflow: bool = True
+right_dirty_unassigned: bool = True
+active_right_tab: str = "overflow"
 
 current_slot_layouts: dict[str, JanSlotLayout] = {}
 current_records: list[ImageRecord] = []

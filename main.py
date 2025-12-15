@@ -4,7 +4,11 @@ from pathlib import Path
 import dearpygui.dearpygui as dpg
 from ec_image.config.config import config
 from ec_image.config.register import register_empty_texture, register_fonts
-from ec_image.image_processing.render import update_virtual_preview
+from ec_image.image_processing.render import (
+    update_checked_jan_list_panel,
+    update_right_column,
+    update_virtual_preview,
+)
 from ec_image.interface.window import build_main_window
 from ec_image.logging.config import LOGGING_CONFIG
 
@@ -42,6 +46,8 @@ def main() -> None:
             try:
                 if dpg.does_item_exist("preview_container"):
                     update_virtual_preview(config, "preview_container")
+                    update_checked_jan_list_panel()
+                    update_right_column(config)
             except Exception:
                 logger.exception("メインループ内で例外が発生しました")
 

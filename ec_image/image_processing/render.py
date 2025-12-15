@@ -14,6 +14,8 @@ TOP_SPACER_TAG = "virtual_preview_top_spacer"
 BOTTOM_SPACER_TAG = "virtual_preview_bottom_spacer"
 ROW_POOL_TAG = "virtual_preview_row_pool"
 
+ROW_SELECTED_THEME_TAG = "theme::row_selected"
+
 
 def _row_tag(row_index: int) -> str:
     return f"vrow::{row_index}"
@@ -43,6 +45,8 @@ def _build_virtual_row(
 ) -> None:
     """仮想行プール内の1行分のUIを生成する"""
 
+    ensure_row_selected_theme()
+
     thumb_w, thumb_h = config.thumb_size
 
     with dpg.child_window(
@@ -53,6 +57,14 @@ def _build_virtual_row(
         tag=_row_tag(row_index),
         show=False,
     ):
+        handler_tag = f"vrow_handler::{row_index}"
+        if not dpg.does_item_exist(handler_tag):
+            with dpg.item_handler_registry(tag=handler_tag):
+                dpg.add_item_clicked_handler(
+                    callback=on_click_virtual_row,
+                    user_data=row_index,
+                )
+
         with dpg.group(horizontal=True):
             dpg.add_checkbox(
                 tag=_row_check_tag(row_index),
@@ -62,6 +74,9 @@ def _build_virtual_row(
 
             with dpg.group():
                 dpg.add_text("", tag=_row_jan_text_tag(row_index))
+                dpg.bind_item_handler_registry(
+                    _row_jan_text_tag(row_index), handler_tag
+                )
 
                 with dpg.child_window(
                     autosize_x=True,
@@ -157,6 +172,10 @@ def _bind_virtual_row(
     # 行の再利用時だけ横スクロール位置をリセット
     if previous != jan_code:
         dpg.set_x_scroll(_row_scroll_tag(row_index), 0)
+    if rd.row_selected == jan_code:
+        dpg.bind_item_theme(row_tag, ROW_SELECTED_THEME_TAG)
+    else:
+        dpg.bind_item_theme(row_tag, 0)
 
     _update_virtual_row_slots(row_index, jan_code, layout, config)
 
@@ -196,7 +215,7 @@ def update_virtual_preview(
     if not rd.virtual_initialized or not dpg.does_item_exist(parent_tag):
         return
 
-    total = len(rd.jan_list)
+    total = len(rd.visible_jan_list)
     previous_total = rd.virtual_total_count
     rd.virtual_total_count = total
 
@@ -232,8 +251,29 @@ def update_virtual_preview(
             _hide_virtual_row(pool_idx)
             continue
 
-        jan_code = rd.jan_list[jan_index]
+        jan_code = rd.visible_jan_list[jan_index]
         _bind_virtual_row(pool_idx, jan_code, config)
+
+
+def update_checked_jan_list_panel() -> None:
+    if getattr(rd, "active_right_tab", "overflow") != "jan_list":
+        return
+    if not dpg.does_item_exist("jan_list_textbox"):
+        return
+    if not rd.checked_list_dirty:
+        return
+    rd.checked_list_dirty = False
+
+    show_checked_only = bool(dpg.get_value("show_checked_only"))
+    if show_checked_only:
+        rd.checked_jan_list = [
+            jan for jan in rd.jan_list if rd.jan_selected.get(jan, True)
+        ]
+    else:
+        rd.checked_jan_list = list(rd.jan_list)
+
+    text = "\n".join(rd.checked_jan_list)
+    dpg.set_value("jan_list_textbox", text)
 
 
 def refresh_virtual_row_for_jan(
@@ -252,3 +292,94 @@ def refresh_virtual_row_for_jan(
             continue
         _update_virtual_row_slots(row_index, jan_code, layout, config, slot_indices)
         break
+
+
+def ensure_row_selected_theme() -> None:
+    if dpg.does_item_exist(ROW_SELECTED_THEME_TAG):
+        return
+
+    with dpg.theme(tag=ROW_SELECTED_THEME_TAG):
+        with dpg.theme_component(dpg.mvChildWindow):
+            dpg.add_theme_color(dpg.mvThemeCol_ChildBg, (55, 65, 85, 120))
+            dpg.add_theme_color(dpg.mvThemeCol_Border, (180, 200, 255, 255))
+            dpg.add_theme_style(dpg.mvStyleVar_ChildBorderSize, 2)
+
+
+def on_click_virtual_row(sender: int, app_data: Any, user_data: Any) -> None:
+    try:
+        row_index = int(user_data)
+    except Exception:
+        return
+
+    jan = rd.virtual_row_map.get(row_index)
+    if jan is None:
+        return
+
+    rd.row_selected = None if rd.row_selected == jan else jan
+    rd.right_dirty_overflow = True
+
+    for i in range(rd.POOL_SIZE):
+        row_tag = _row_tag(i)
+        mapped = rd.virtual_row_map.get(i)
+        if not dpg.does_item_exist(row_tag):
+            continue
+        if mapped is not None and mapped == rd.row_selected:
+            dpg.bind_item_theme(row_tag, ROW_SELECTED_THEME_TAG)
+        else:
+            dpg.bind_item_theme(row_tag, 0)
+
+
+def _iter_overflow_records_for_jan(jan: str) -> list[Any]:
+    imgs = rd.current_jan_groups.get(jan, [])
+    layout = rd.current_slot_layouts.get(jan)
+    if layout is None:
+        return imgs
+
+    assigned_paths = {rec.path for rec in layout.slots.values() if rec is not None}
+    return [rec for rec in imgs if rec.path not in assigned_paths]
+
+
+def update_right_column(config: Settings) -> None:
+    active = getattr(rd, "active_right_tab", "overflow")
+    if active == "overflow":
+        if not getattr(rd, "right_dirty_overflow", True):
+            return
+        rd.right_dirty_overflow = False
+
+        if not dpg.does_item_exist("overflow_container"):
+            return
+        dpg.delete_item("overflow_container", children_only=True)
+
+        selected = rd.row_selected
+        if selected is not None and not rd.jan_selected.get(selected, True):
+            selected = None
+
+        overflow_records: list[Any] = []
+        if selected is None:
+            for jan in rd.visible_jan_list:
+                overflow_records.extend(_iter_overflow_records_for_jan(jan))
+        else:
+            overflow_records = _iter_overflow_records_for_jan(selected)
+
+        thumb_w, thumb_h = config.thumb_size
+        with dpg.group(parent="overflow_container", horizontal=True):
+            for rec in overflow_records:
+                tex = get_thumbnail_texture(rec, config) or rd.empty_tex_tag
+                dpg.add_image_button(tex, width=thumb_w, height=thumb_h)
+                dpg.add_spacer(width=6)
+        return
+
+    if not getattr(rd, "right_dirty_unassigned", True):
+        return
+    rd.right_dirty_unassigned = False
+
+    if not dpg.does_item_exist("unassigned_container"):
+        return
+    dpg.delete_item("unassigned_container", children_only=True)
+
+    thumb_w, thumb_h = config.thumb_size
+    with dpg.group(parent="unassigned_container", horizontal=True):
+        for rec in rd.current_no_key_records:
+            tex = get_thumbnail_texture(rec, config) or rd.empty_tex_tag
+            dpg.add_image_button(tex, width=thumb_w, height=thumb_h)
+            dpg.add_spacer(width=6)
