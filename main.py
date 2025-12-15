@@ -4,6 +4,7 @@ from pathlib import Path
 import dearpygui.dearpygui as dpg
 from ec_image.config.config import config
 from ec_image.config.register import register_empty_texture, register_fonts
+from ec_image.image_processing.render import update_virtual_preview
 from ec_image.interface.window import build_main_window
 from ec_image.logging.config import LOGGING_CONFIG
 
@@ -17,29 +18,36 @@ def main() -> None:
     # DearPyGui コンテキスト作成
     dpg.create_context()
 
-    # フォント登録
-    font = register_fonts(project_root, config)
+    try:
+        # フォント登録
+        font = register_fonts(project_root, config)
 
-    # テクスチャレジストリ作成
-    with dpg.texture_registry(tag="texture_registry"):
-        register_empty_texture()
+        # テクスチャレジストリ作成
+        with dpg.texture_registry(tag="texture_registry"):
+            register_empty_texture()
 
-    # メインウィンドウ作成
-    main_window = build_main_window(config)
+        # メインウィンドウ作成
+        main_window = build_main_window(config)
+        # フォントを全体に適用
+        dpg.bind_font(font)
+        # メインウィンドウをビューポートに追随させる
+        dpg.set_primary_window(main_window, True)
 
-    # フォントを全体に適用
-    dpg.bind_font(font)
+        # ビューポート作成、実行
+        dpg.create_viewport(title="Ec Image Operation", width=1250, height=850)
+        dpg.setup_dearpygui()
+        dpg.show_viewport()
 
-    # メインウィンドウをビューポートに追随させる
-    dpg.set_primary_window(main_window, True)
+        while dpg.is_dearpygui_running():
+            try:
+                if dpg.does_item_exist("preview_container"):
+                    update_virtual_preview(config, "preview_container")
+            except Exception:
+                logger.exception("メインループ内で例外が発生しました")
 
-    # ビューポート作成、実行
-    dpg.create_viewport(title="Ec Image Operation", width=1250, height=850)
-    dpg.setup_dearpygui()
-    dpg.show_viewport()
-
-    dpg.start_dearpygui()
-    dpg.destroy_context()
+            dpg.render_dearpygui_frame()
+    finally:
+        dpg.destroy_context()
 
 
 if __name__ == "__main__":

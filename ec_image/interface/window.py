@@ -10,32 +10,14 @@ import dearpygui.dearpygui as dpg
 
 import ec_image.config.runtime_data as rd
 from ec_image.config.config import Settings
-from ec_image.image_processing.callback import on_toggle_jan_checkbox
-from ec_image.image_processing.image_loader import (
-    ImageRecord,
-    get_thumbnail_texture,
-    group_by_jan_for_preview,
-    scan_images,
-)
+from ec_image.image_processing.image_loader import group_by_jan_for_preview, scan_images
 from ec_image.image_processing.render import (
-    sync_drag_payload_for_slots,
-    update_slot_textures_for_jan,
+    init_virtual_preview,
+    refresh_virtual_row_for_jan,
 )
 from ec_image.image_processing.slot_assign import assign_slots_for_jan
 
 window_logger = getLogger(__name__)
-
-
-def render_visible_groups():
-    if not rd.jan_list:
-        dpg.delete_item("preview_container", children_only=True)
-        return
-
-    dpg.delete_item("preview_container", children_only=True)
-
-    for jan in rd.jan_list:
-        images = rd.current_jan_groups.get(jan, [])
-        add_image_group_row(jan, images, parent="preview_container")
 
 
 def folder_select_dialog() -> Path | None:
@@ -55,9 +37,7 @@ def folder_select_dialog() -> Path | None:
     return Path(folder)
 
 
-def on_click_open_folder(
-    sender: int, app_data: dict[str, Any], config: Settings
-) -> None:
+def on_click_open_folder(sender: int, app_data: Any, user_data: Settings) -> None:
     """
     「フォルダを開く」ボタン押下時の処理:
     画像を読み込み、モジュール変数に保持する
@@ -70,7 +50,7 @@ def on_click_open_folder(
 
     window_logger.info(f"選択されたフォルダ: {folder}")
 
-    records = scan_images(folder, config)
+    records = scan_images(folder, user_data)
 
     window_logger.debug(f"読み込む画像数: {len(records)}")
 
@@ -87,29 +67,36 @@ def on_click_open_folder(
         rd.jan_selected.setdefault(jan, True)
 
     rd.current_slot_layouts = {}
-    from ec_image.config.config import config as global_config
 
     for jan, imgs in jan_groups.items():
         rd.current_slot_layouts[jan] = assign_slots_for_jan(
             jan=jan,
             images=imgs,
-            group_size=global_config.group_size,
-            frame_offset=global_config.frame_offset,
+            group_size=user_data.group_size,
+            frame_offset=user_data.frame_offset,
         )
 
-    render_visible_groups()
+    init_virtual_preview(
+        parent_tag="preview_container",
+        config=user_data,
+        drop_callback=on_slot_drop,
+    )
 
 
 def on_slot_drop(sender: int, app_data: Any) -> None:
     """ドロップ先の枠で呼ばれるコールバック
 
-    description
-
     Args:
-        sender: ドロップ先スロットの tag ("{jan}:{slot}")
+        sender: ドロップ先スロットの tag (仮想行では "vrow_slot::{row}:{slot}")
         app_data: ドラック元が add_drag_payload で渡した drag_data
             {"jan": str, "slot": int} を想定
     """
+    if not dpg.does_item_exist(sender):
+        return
+
+    cfg = dpg.get_item_user_data(sender)
+    if not isinstance(cfg, Settings):
+        return
 
     window_logger.debug(f"on_slot_drop: sender={sender}, app_data={app_data}")
 
@@ -117,16 +104,36 @@ def on_slot_drop(sender: int, app_data: Any) -> None:
     src_jan = app_data.get("jan")
     src_slot = app_data.get("slot")
 
-    # ドロップ先情報
-    try:
-        sender_tag = str(sender)
-        dst_jan, dst_slot_str = sender_tag.split(":")
-        dst_slot = int(dst_slot_str)
-    except Exception as e:
-        window_logger.warning(f"sender タグの解析に失敗しました: {sender} ({e})")
-        return
+    sender_tag = dpg.get_item_alias(sender) if isinstance(sender, int) else str(sender)
 
-    if src_jan is None or src_slot is None:
+    # ドロップ先情報
+    dst_jan: str | None = None
+    dst_slot: int | None = None
+    if sender_tag.startswith("vrow_slot::"):
+        try:
+            _, rest = sender_tag.split("vrow_slot::", 1)
+            row_index_str, dst_slot_str = rest.split(":")
+            row_index = int(row_index_str)
+            dst_slot = int(dst_slot_str)
+            dst_jan = rd.virtual_row_map.get(row_index)
+        except Exception as e:
+            window_logger.warning(f"sender タグの解析に失敗しました: {sender} ({e})")
+            return
+
+        if dst_jan is None:
+            window_logger.warning(
+                f"行マッピングから JAN を取得できませんでした: row={sender_tag}"
+            )
+            return
+    else:
+        try:
+            dst_jan, dst_slot_str = sender_tag.split(":")
+            dst_slot = int(dst_slot_str)
+        except Exception as e:
+            window_logger.warning(f"sender タグの解析に失敗しました: {sender} ({e})")
+            return
+
+    if src_jan is None or src_slot is None or dst_jan is None or dst_slot is None:
         return
 
     # 同じJAN同士だけ許可
@@ -150,110 +157,11 @@ def on_slot_drop(sender: int, app_data: Any) -> None:
 
     slots[src_slot], slots[dst_slot] = dst_rec, src_rec
 
-    from ec_image.config.config import config as global_config
-
-    update_slot_textures_for_jan(
+    refresh_virtual_row_for_jan(
         jan_code=src_jan,
         slot_indices=[src_slot, dst_slot],
-        layout=layout,
-        config=global_config,
+        config=cfg,
     )
-    sync_drag_payload_for_slots(
-        jan_code=src_jan,
-        layout=layout,
-        slot_indices=[src_slot, dst_slot],
-        config=global_config,
-    )
-
-
-def add_image_group_row(
-    jan_code: str, images: list[ImageRecord], parent: str | int
-) -> None:
-    """
-    1JAN 分のプレビュー行を追加する
-    """
-    from ec_image.config.config import config as global_config
-
-    layout = rd.current_slot_layouts.get(jan_code)
-    if layout is None:
-        layout = assign_slots_for_jan(
-            jan=jan_code,
-            images=images,
-            group_size=global_config.group_size,
-            frame_offset=global_config.frame_offset,
-        )
-        rd.current_slot_layouts[jan_code] = layout
-
-    thumb_w, thumb_h = global_config.thumb_size
-
-    # グループ全体
-    with dpg.child_window(border=True, autosize_x=True, height=180, parent=parent):
-        with dpg.group(horizontal=True):
-            check_tag = f"jan_check::{jan_code}"
-            dpg.add_checkbox(
-                tag=check_tag,
-                default_value=rd.jan_selected.get(jan_code, True),
-                callback=on_toggle_jan_checkbox,
-                user_data=jan_code,
-            )
-
-            with dpg.group():
-                # JAN 表示
-                dpg.add_text(jan_code)
-
-                scroll_tag = f"jan_scroll::{jan_code}"
-
-                # 画像プレビューコンテナ
-                with dpg.child_window(
-                    autosize_x=True,
-                    height=130,
-                    horizontal_scrollbar=True,
-                    border=False,
-                    tag=scroll_tag,
-                ):
-                    # 画像アイテム
-                    with dpg.group(horizontal=True):
-                        for ec_index in range(1, global_config.group_size + 1):
-                            label = f"EC{ec_index}"
-
-                            if ec_index != 1:
-                                dpg.add_spacer(width=8)
-
-                            with dpg.group():
-                                dpg.add_text(label)
-
-                                rec = layout.slots.get(ec_index)
-                                slot_tag = f"{jan_code}:{ec_index}"
-
-                                # ボタン or イメージボタン本体
-                                tex_tag = rd.empty_tex_tag
-                                if rec is not None:
-                                    tex_tag = (
-                                        get_thumbnail_texture(rec, global_config)
-                                        or rd.empty_tex_tag
-                                    )
-
-                                dpg.add_image_button(
-                                    tex_tag,
-                                    width=thumb_w,
-                                    height=thumb_h,
-                                    tag=slot_tag,
-                                    drop_callback=on_slot_drop,
-                                    payload_type="EC_SLOT",
-                                )
-
-                                if rec is not None:
-                                    # ドラッグ元設定
-                                    with dpg.drag_payload(
-                                        parent=slot_tag,
-                                        drag_data={"jan": jan_code, "slot": ec_index},
-                                        payload_type="EC_SLOT",
-                                    ):
-                                        dpg.add_image(
-                                            tex_tag,
-                                            width=thumb_w,
-                                            height=thumb_h,
-                                        )
 
 
 def build_main_window(config: Settings) -> int:
@@ -273,9 +181,6 @@ def build_main_window(config: Settings) -> int:
             dpg.add_table_column(width_stretch=True, init_width_or_weight=1)
             dpg.add_table_column(width_fixed=True, init_width_or_weight=400)
 
-            with dpg.handler_registry():
-                pass
-
             with dpg.table_row():
                 # 左カラム: 操作パネル
                 with dpg.child_window():
@@ -285,7 +190,8 @@ def build_main_window(config: Settings) -> int:
                         dpg.add_spacer(height=4)
                         dpg.add_button(
                             label="フォルダを開く",
-                            callback=lambda s, a: on_click_open_folder(s, a, config),
+                            callback=on_click_open_folder,
+                            user_data=config,
                         )
                         dpg.add_spacer(height=4)
                         dpg.add_checkbox(

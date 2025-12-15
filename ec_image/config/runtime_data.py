@@ -3,7 +3,6 @@ from pathlib import Path
 from ec_image.image_processing.image_loader import ImageRecord
 from ec_image.image_processing.slot_assign import JanSlotLayout
 
-main_window_tag: str = "main_window"
 empty_tex_tag: str = "tex::empty"
 
 jan_list: list[str] = []
@@ -16,3 +15,11 @@ current_no_key_records: list[ImageRecord] = []
 current_scan_root: Path | None = None
 
 texture_cache: dict[Path, int | str] = {}
+
+# Virtual scroll state
+virtual_first_index: int = 0
+virtual_row_map: dict[int, str] = {}
+virtual_initialized: bool = False
+virtual_total_count: int = 0
+ROW_HEIGHT: int = 180
+POOL_SIZE: int = 20
