@@ -51,8 +51,7 @@ class Settings(BaseSettings):
 
         if upper or invalid:
             raise ValueError(
-                f"拡張子のリストに不適切な値が含まれています: \
-                大文字={upper}, 無効={invalid}"
+                f"拡張子のリストに不適切な値が含まれています: 大文字={upper}, 無効={invalid}"
             )
 
         return v

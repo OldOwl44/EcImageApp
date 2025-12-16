@@ -15,7 +15,11 @@ from ec_image.image_processing.callback import (
     on_toggle_show_checked_only,
     rebuild_visible_jans,
 )
-from ec_image.image_processing.image_loader import group_by_jan_for_preview, scan_images
+from ec_image.image_processing.image_loader import (
+    ImageRecord,
+    group_by_jan_for_preview,
+    scan_images,
+)
 from ec_image.image_processing.render import (
     init_virtual_preview,
     refresh_virtual_row_for_jan,
@@ -66,11 +70,12 @@ def on_click_open_folder(sender: int, app_data: Any, user_data: Settings) -> Non
     rd.current_records = records
     rd.current_jan_groups = jan_groups
     rd.current_no_key_records = no_key
+    rd.origin_no_key_paths = {rec.path for rec in no_key}
+    rd.record_by_path = {rec.path: rec for rec in records}
     rd.current_scan_root = folder
     rd.jan_list = sorted(jan_groups.keys())
     for jan in rd.jan_list:
         rd.jan_selected.setdefault(jan, True)
-
     rd.visible_jan_list = list(rd.jan_list)
     rd.checked_list_dirty = True
     rebuild_visible_jans()
@@ -95,6 +100,31 @@ def on_click_open_folder(sender: int, app_data: Any, user_data: Settings) -> Non
     rd.right_dirty_unassigned = True
 
 
+def _find_and_remove_from_slots(
+    path: Path, *, scope_jan: str | None = None
+) -> tuple[str, int] | None:
+    targets = (
+        {scope_jan: rd.current_slot_layouts.get(scope_jan)}
+        if scope_jan is not None
+        else rd.current_slot_layouts
+    )
+    for jan, layout in targets.items():
+        if layout is None:
+            continue
+        for slot_idx, rec in layout.slots.items():
+            if rec is not None and rec.path == path:
+                layout.slots[slot_idx] = None
+                return (jan, slot_idx)
+    return None
+
+
+def _return_to_unassigned_if_needed(rec: ImageRecord) -> None:
+    if rec.path in rd.origin_no_key_paths:
+        if all(r.path != rec.path for r in rd.current_no_key_records):
+            rd.current_no_key_records.append(rec)
+        rd.right_dirty_unassigned = True
+
+
 def on_slot_drop(sender: int, app_data: Any) -> None:
     """ドロップ先の枠で呼ばれるコールバック
 
@@ -112,9 +142,7 @@ def on_slot_drop(sender: int, app_data: Any) -> None:
 
     window_logger.debug(f"on_slot_drop: sender={sender}, app_data={app_data}")
 
-    # ドラッグ元情報
-    src_jan = app_data.get("jan")
-    src_slot = app_data.get("slot")
+    src = app_data.get("src", "slot")
 
     sender_tag = dpg.get_item_alias(sender) if isinstance(sender, int) else str(sender)
 
@@ -145,36 +173,137 @@ def on_slot_drop(sender: int, app_data: Any) -> None:
             window_logger.warning(f"sender タグの解析に失敗しました: {sender} ({e})")
             return
 
-    if src_jan is None or src_slot is None or dst_jan is None or dst_slot is None:
+    if dst_jan is None or dst_slot is None:
         return
 
-    # 同じJAN同士だけ許可
-    if src_jan != dst_jan:
-        window_logger.warning(
-            f"異なるJANへのドラッグはできません: {src_jan} -> {dst_jan}"
+    # =========================================================
+    # 1) 中央のスロット同士のドラッグアンドドロップ
+    # =========================================================
+
+    if src == "slot":
+        src_jan = app_data.get("jan")
+        src_slot = app_data.get("slot")
+        if src_jan is None or src_slot is None:
+            return
+
+        if src_jan != dst_jan:
+            window_logger.warning(
+                f"異なるJANへのドラッグはできません: {src_jan} -> {dst_jan}"
+            )
+            return
+
+        if src_slot == dst_slot:
+            return
+
+        layout = rd.current_slot_layouts.get(src_jan)
+        if layout is None:
+            return
+
+        slots = layout.slots
+        slots[src_slot], slots[dst_slot] = slots.get(dst_slot), slots.get(src_slot)
+
+        refresh_virtual_row_for_jan(
+            jan_code=src_jan,
+            slot_indices=[src_slot, dst_slot],
+            config=cfg,
         )
+        rd.right_dirty_overflow = True
         return
 
-    # 同じスロットにドロップされたら何もしない
-    if src_slot == dst_slot:
+    # =========================================================
+    # 2) 右側パネルから中央スロットへのドラッグアンドドロップ
+    # =========================================================
+    path_str = app_data.get("path")
+    if not isinstance(path_str, str) or not path_str:
+        return
+
+    path = Path(path_str)
+
+    rec = rd.record_by_path.get(path)
+    if rec is None:
+        return
+
+    removed = None
+
+    if src == "overflow":
+        if dst_jan not in rec.keys:
+            window_logger.warning(
+                f"JAN 不一致の画像をそのJAN枠に配置することはできません: \
+                    {path} -> {dst_jan}"
+            )
+            return
+        removed = _find_and_remove_from_slots(path, scope_jan=dst_jan)
+    elif src == "unassigned":
+        removed = _find_and_remove_from_slots(path, scope_jan=None)
+        rd.current_no_key_records = [
+            r for r in rd.current_no_key_records if r.path != path
+        ]
+        rd.right_dirty_unassigned = True
+    else:
+        return
+
+    if removed is not None:
+        removed_jan, removed_slot = removed
+        refresh_virtual_row_for_jan(removed_jan, [removed_slot], cfg)
+
+    dst_layout = rd.current_slot_layouts.get(dst_jan)
+    if dst_layout is None:
+        return
+
+    displaced = dst_layout.slots.get(dst_slot)
+    dst_layout.slots[dst_slot] = rec
+
+    refresh_virtual_row_for_jan(dst_jan, [dst_slot], cfg)
+
+    if displaced is not None:
+        _return_to_unassigned_if_needed(displaced)
+
+    rd.right_dirty_overflow = True
+
+
+def on_drop_to_right_column(sender: int, app_data: Any) -> None:
+    active_tab = getattr(rd, "active_right_tab", "overflow")
+    if active_tab != "overflow":
+        return
+
+    if app_data.get("src") != "slot":
+        return
+
+    src_jan = app_data.get("jan")
+    src_slot = app_data.get("slot")
+    path_str = app_data.get("path")
+    if (
+        not isinstance(src_jan, str)
+        or not isinstance(src_slot, int)
+        or not isinstance(path_str, str)
+    ):
+        return
+
+    if rd.row_selected is not None and rd.row_selected != src_jan:
         return
 
     layout = rd.current_slot_layouts.get(src_jan)
     if layout is None:
         return
 
-    slots = layout.slots
-    src_rec = slots.get(src_slot)
-    dst_rec = slots.get(dst_slot)
+    cfg = dpg.get_item_user_data(sender)
+    if not isinstance(cfg, Settings):
+        return
 
-    slots[src_slot], slots[dst_slot] = dst_rec, src_rec
+    rec = layout.slots.get(src_slot)
+    layout.slots[src_slot] = None
 
+    rd.virtual_total_count = -1
     refresh_virtual_row_for_jan(
         jan_code=src_jan,
-        slot_indices=[src_slot, dst_slot],
+        slot_indices=[src_slot],
         config=cfg,
     )
     rd.right_dirty_overflow = True
+    rd.right_dirty_unassigned = True
+
+    if rec is not None:
+        _return_to_unassigned_if_needed(rec)
 
 
 def select_save_root_dialog() -> Path | None:
@@ -218,8 +347,10 @@ def on_right_tab_clicked(sender, app_data, user_data):
     rd.active_right_tab = str(user_data)
     if rd.active_right_tab == "overflow":
         rd.right_dirty_overflow = True
-    else:
+    elif rd.active_right_tab == "unassigned":
         rd.right_dirty_unassigned = True
+    elif rd.active_right_tab == "jan_list":
+        rd.checked_list_dirty = True
 
 
 def build_main_window(config: Settings) -> int:
@@ -285,7 +416,12 @@ def build_main_window(config: Settings) -> int:
                     ):
                         pass
 
-                with dpg.child_window(tag="right_column"):
+                with dpg.child_window(
+                    tag="right_column",
+                    payload_type="EC_SLOT",
+                    drop_callback=on_drop_to_right_column,
+                    user_data=config,
+                ):
                     with dpg.tab_bar(tag="right_tab_bar"):
                         with dpg.tab(label="余剰画像", tag="tab_overflow"):
                             with dpg.item_handler_registry(tag="tab_overflow_handler"):

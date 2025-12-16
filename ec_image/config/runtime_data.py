@@ -6,6 +6,8 @@ from ec_image.image_processing.slot_assign import JanSlotLayout
 empty_tex_tag: str = "tex::empty"
 
 jan_list: list[str] = []
+origin_no_key_paths: set[Path] = set()
+record_by_path: dict[Path, ImageRecord] = {}
 
 visible_jan_list: list[str] = []
 checked_jan_list: list[str] = []

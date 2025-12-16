@@ -24,17 +24,23 @@ def _safe_mkdir(path: Path) -> None:
     path.mkdir(parents=True, exist_ok=True)
 
 
-def _unique_path_reserved(path: Path, reserved: set[Path]) -> Path:
-    if path not in reserved and not path.exists():
-        reserved.add(path)
+def _norm_key(p: Path) -> str:
+    return str(p.resolve(strict=False)).casefold()
+
+
+def _unique_path_reserved(path: Path, reserved: set[str]) -> Path:
+    key = _norm_key(path)
+    if key not in reserved and not path.exists():
+        reserved.add(key)
         return path
 
     stem, suffix = path.stem, path.suffix
     i = 1
     while True:
-        candidate = path.with_stem(f"{stem}_{i}{suffix}")
-        if candidate not in reserved and not candidate.exists():
-            reserved.add(candidate)
+        candidate = path.with_name(f"{stem}_{i}{suffix}")
+        ckey = _norm_key(candidate)
+        if ckey not in reserved and not candidate.exists():
+            reserved.add(ckey)
             return candidate
         i += 1
 
@@ -69,7 +75,7 @@ def save_current_layouts(
     copy_when_save: bool,
 ) -> None:
     _safe_mkdir(save_root)
-    reserved: set[Path] = set()
+    reserved: set[str] = set()
 
     tasks: list[SaveTask] = []
     for jan, layout in rd.current_slot_layouts.items():
@@ -116,14 +122,21 @@ def save_current_layouts(
                 _safe_mkdir(task.dst.parent)
                 shutil.copy2(src, task.dst)
             except Exception:
-                # ユーザー的には破壊的な操作なので、移動失敗と表示
-                save_logger.exception(f"移動失敗: {task.src} -> {task.dst}")
+                save_logger.exception(f"リネーム[コピー]失敗: {task.src} -> {task.dst}")
 
         last = src_tasks[-1]
         try:
             _safe_mkdir(last.dst.parent)
             shutil.move(src, last.dst)
         except Exception:
-            save_logger.exception(f"移動失敗: {last.src} -> {last.dst}")
+            save_logger.exception(
+                f"リネーム[移動]失敗(フォールバックでコピーします): {last.src} -> {last.dst}"
+            )
+            try:
+                shutil.copy2(src, last.dst)
+            except Exception:
+                save_logger.exception(
+                    f"コピー失敗(フォールバック): {last.src} -> {last.dst}"
+                )
 
     save_logger.info(f"保存完了(リネーム): {save_root}")

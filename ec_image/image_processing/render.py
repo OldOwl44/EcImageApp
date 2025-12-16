@@ -144,7 +144,12 @@ def _update_virtual_row_slots(
 
         with dpg.drag_payload(
             parent=slot_tag,
-            drag_data={"jan": jan_code, "slot": idx},
+            drag_data={
+                "src": "slot",
+                "jan": jan_code,
+                "slot": idx,
+                "path": str(rec.path),
+            },
             payload_type="EC_SLOT",
         ):
             dpg.add_image(tex_tag, width=thumb_w, height=thumb_h)
@@ -341,6 +346,8 @@ def _iter_overflow_records_for_jan(jan: str) -> list[Any]:
 
 def update_right_column(config: Settings) -> None:
     active = getattr(rd, "active_right_tab", "overflow")
+    if active == "jan_list":
+        return
     if active == "overflow":
         if not getattr(rd, "right_dirty_overflow", True):
             return
@@ -354,19 +361,33 @@ def update_right_column(config: Settings) -> None:
         if selected is not None and not rd.jan_selected.get(selected, True):
             selected = None
 
-        overflow_records: list[Any] = []
+        overflow_items: list[tuple[str, Any]] = []
         if selected is None:
             for jan in rd.visible_jan_list:
-                overflow_records.extend(_iter_overflow_records_for_jan(jan))
+                for rec in _iter_overflow_records_for_jan(jan):
+                    overflow_items.append((jan, rec))
         else:
-            overflow_records = _iter_overflow_records_for_jan(selected)
+            for rec in _iter_overflow_records_for_jan(selected):
+                overflow_items.append((selected, rec))
 
         thumb_w, thumb_h = config.thumb_size
         with dpg.group(parent="overflow_container", horizontal=True):
-            for rec in overflow_records:
+            for jan, rec in overflow_items:
                 tex = get_thumbnail_texture(rec, config) or rd.empty_tex_tag
-                dpg.add_image_button(tex, width=thumb_w, height=thumb_h)
-                dpg.add_spacer(width=6)
+                with dpg.group():
+                    btn = dpg.add_image_button(tex, width=thumb_w, height=thumb_h)
+                    dpg.add_text(rec.path.name, wrap=thumb_w)
+                    with dpg.drag_payload(
+                        parent=btn,
+                        payload_type="EC_SLOT",
+                        drag_data={
+                            "src": "overflow",
+                            "jan": jan,
+                            "path": str(rec.path),
+                        },
+                    ):
+                        dpg.add_image(tex, width=thumb_w, height=thumb_h)
+                    dpg.add_spacer(width=6)
         return
 
     if not getattr(rd, "right_dirty_unassigned", True):
@@ -381,5 +402,13 @@ def update_right_column(config: Settings) -> None:
     with dpg.group(parent="unassigned_container", horizontal=True):
         for rec in rd.current_no_key_records:
             tex = get_thumbnail_texture(rec, config) or rd.empty_tex_tag
-            dpg.add_image_button(tex, width=thumb_w, height=thumb_h)
-            dpg.add_spacer(width=6)
+            with dpg.group():
+                btn = dpg.add_image_button(tex, width=thumb_w, height=thumb_h)
+                dpg.add_text(rec.path.name, wrap=thumb_w)
+                with dpg.drag_payload(
+                    parent=btn,
+                    payload_type="EC_SLOT",
+                    drag_data={"src": "unassigned", "jan": None, "path": str(rec.path)},
+                ):
+                    dpg.add_image(tex, width=thumb_w, height=thumb_h)
+                dpg.add_spacer(width=6)
