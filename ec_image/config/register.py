@@ -4,6 +4,7 @@ import dearpygui.dearpygui as dpg
 
 import ec_image.config.runtime_data as rd
 from ec_image.config.config import Settings
+from ec_image.config.paths import app_dir
 
 
 def register_fonts(project_root: Path, config: Settings) -> int:
@@ -20,7 +21,7 @@ def register_fonts(project_root: Path, config: Settings) -> int:
         example:
         font = register_fonts(project_root, config)
     """
-    font_path = project_root / config.fonts_dir / "NOTONOTO-Regular.ttf"
+    font_path = app_dir() / config.fonts_dir / "NOTONOTO-Regular.ttf"
 
     with dpg.font_registry():
         with dpg.font(str(font_path), 18) as font1:
