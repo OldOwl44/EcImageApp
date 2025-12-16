@@ -7,8 +7,8 @@ import dearpygui.dearpygui as dpg
 import ec_image.config.runtime_data as rd
 from ec_image.config.config import Settings
 from ec_image.image_processing.callback import on_toggle_jan_checkbox
-from ec_image.image_processing.image_loader import get_thumbnail_texture
-from ec_image.image_processing.slot_assign import JanSlotLayout
+from ec_image.image_processing.models import JanSlotLayout
+from ec_image.image_processing.thumbnail import get_thumbnail_texture
 
 TOP_SPACER_TAG = "virtual_preview_top_spacer"
 BOTTOM_SPACER_TAG = "virtual_preview_bottom_spacer"

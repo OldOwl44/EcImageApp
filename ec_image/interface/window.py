@@ -12,19 +12,18 @@ import dearpygui.dearpygui as dpg
 import ec_image.config.runtime_data as rd
 from ec_image.config.config import Settings
 from ec_image.image_processing.callback import (
+    on_click_busy_cancel,
+    on_click_check_all_off,
+    on_click_check_all_on,
+    on_click_check_invert,
     on_toggle_show_checked_only,
-    rebuild_visible_jans,
 )
-from ec_image.image_processing.image_loader import (
-    ImageRecord,
-    group_by_jan_for_preview,
-    scan_images,
-)
+from ec_image.image_processing.image_loader import start_scan_worker
+from ec_image.image_processing.models import ImageRecord
 from ec_image.image_processing.render import (
-    init_virtual_preview,
     refresh_virtual_row_for_jan,
 )
-from ec_image.image_processing.slot_assign import assign_slots_for_jan
+from ec_image.image_processing.save import build_save_tasks_snapshot, start_save_worker
 
 window_logger = getLogger(__name__)
 
@@ -51,53 +50,17 @@ def on_click_open_folder(sender: int, app_data: Any, user_data: Settings) -> Non
     「フォルダを開く」ボタン押下時の処理:
     画像を読み込み、モジュール変数に保持する
     """
-
+    if rd.busy:
+        return
     folder = folder_select_dialog()
     if folder is None:
         window_logger.info("フォルダ選択がキャンセルされました")
         return
 
-    window_logger.info(f"選択されたフォルダ: {folder}")
-
-    records = scan_images(folder, user_data)
-
-    window_logger.debug(f"読み込む画像数: {len(records)}")
-
-    some_jan: bool = dpg.get_value("some_jan")
-
-    jan_groups, no_key = group_by_jan_for_preview(records, some_jan)
-
-    rd.current_records = records
-    rd.current_jan_groups = jan_groups
-    rd.current_no_key_records = no_key
-    rd.origin_no_key_paths = {rec.path for rec in no_key}
-    rd.record_by_path = {rec.path: rec for rec in records}
-    rd.current_scan_root = folder
-    rd.jan_list = sorted(jan_groups.keys())
-    for jan in rd.jan_list:
-        rd.jan_selected.setdefault(jan, True)
-    rd.visible_jan_list = list(rd.jan_list)
-    rd.checked_list_dirty = True
-    rebuild_visible_jans()
-
-    rd.current_slot_layouts = {}
-
-    for jan, imgs in jan_groups.items():
-        rd.current_slot_layouts[jan] = assign_slots_for_jan(
-            jan=jan,
-            images=imgs,
-            group_size=user_data.group_size,
-            frame_offset=user_data.frame_offset,
-        )
-
-    init_virtual_preview(
-        parent_tag="preview_container",
-        config=user_data,
-        drop_callback=on_slot_drop,
-    )
-    rd.row_selected = None
-    rd.right_dirty_overflow = True
-    rd.right_dirty_unassigned = True
+    rd.busy = True
+    show_busy("読み込み中", can_cancel=True)
+    some_jan = bool(dpg.get_value("some_jan"))
+    start_scan_worker(folder, user_data, some_jan)
 
 
 def _find_and_remove_from_slots(
@@ -317,6 +280,8 @@ def select_save_root_dialog() -> Path | None:
 
 
 def on_click_save(sender: int, app_data: Any, user_data: Settings) -> None:
+    if rd.busy:
+        return
     if rd.current_scan_root is None:
         window_logger.error("読み込み元フォルダを取得できませんでした")
         return
@@ -333,14 +298,19 @@ def on_click_save(sender: int, app_data: Any, user_data: Settings) -> None:
     save_flat = bool(dpg.get_value("consolidate_save"))
     copy_when_save = bool(dpg.get_value("copy_when_save"))
 
-    from ec_image.image_processing.save import save_current_layouts
+    rd.busy = True
+    show_busy("保存中", can_cancel=True)
 
-    save_current_layouts(
-        save_root=save_root,
-        config=user_data,
-        save_flat=save_flat,
-        copy_when_save=copy_when_save,
+    tasks = build_save_tasks_snapshot(
+        save_root=save_root, config=user_data, save_flat=save_flat
     )
+    if not tasks:
+        rd.busy = False
+        hide_busy()
+        window_logger.info("保存対象の画像はありません")
+        return
+
+    start_save_worker(tasks, copy_when_save=copy_when_save)
 
 
 def on_right_tab_clicked(sender, app_data, user_data):
@@ -351,6 +321,24 @@ def on_right_tab_clicked(sender, app_data, user_data):
         rd.right_dirty_unassigned = True
     elif rd.active_right_tab == "jan_list":
         rd.checked_list_dirty = True
+
+
+def show_busy(title: str, can_cancel: bool) -> None:
+    if not dpg.does_item_exist("busy_modal"):
+        return
+    dpg.set_value("busy_title", title)
+    dpg.set_value("busy_status", "")
+    dpg.set_value("busy_bar", 0.0)
+
+    dpg.configure_item("busy_cancel_btn", show=can_cancel, enabled=can_cancel)
+    dpg.configure_item("operation_menu", enabled=False)
+    dpg.configure_item("busy_modal", show=True)
+
+
+def hide_busy() -> None:
+    if dpg.does_item_exist("busy_modal"):
+        dpg.configure_item("busy_modal", show=False)
+    dpg.configure_item("operation_menu", enabled=True)
 
 
 def build_main_window(config: Settings) -> int:
@@ -365,6 +353,27 @@ def build_main_window(config: Settings) -> int:
         no_collapse=True,
         no_close=True,
     ) as main_window:
+        with dpg.window(
+            tag="busy_modal",
+            modal=True,
+            show=False,
+            no_title_bar=True,
+            no_move=True,
+            no_resize=True,
+            no_close=True,
+            autosize=True,
+        ):
+            dpg.add_text("", tag="busy_title")
+            dpg.add_separator()
+            dpg.add_text("", tag="busy_status")
+            dpg.add_progress_bar(default_value=0.0, width=360, tag="busy_bar")
+            with dpg.group(horizontal=True):
+                dpg.add_button(
+                    label="キャンセル",
+                    tag="busy_cancel_btn",
+                    callback=on_click_busy_cancel,
+                )
+
         with dpg.table(header_row=False, resizable=True):
             dpg.add_table_column(width_fixed=True, init_width_or_weight=300)
             dpg.add_table_column(width_stretch=True, init_width_or_weight=1)
@@ -374,36 +383,66 @@ def build_main_window(config: Settings) -> int:
                 # 左カラム: 操作パネル
                 with dpg.child_window():
                     dpg.add_text("操作パネル")
-                    dpg.add_separator()
                     with dpg.group(tag="operation_menu"):
-                        dpg.add_spacer(height=4)
-                        dpg.add_button(
-                            label="フォルダを開く",
-                            callback=on_click_open_folder,
-                            user_data=config,
-                        )
-                        dpg.add_spacer(height=4)
-                        dpg.add_checkbox(
-                            label="複数JANファイル: 全JANに表示", tag="some_jan"
-                        )
-                        dpg.add_spacer(height=4)
-                        dpg.add_checkbox(
-                            label="チェックONのみ表示",
-                            tag="show_checked_only",
-                            callback=on_toggle_show_checked_only,
-                            user_data=config,
-                        )
-                        dpg.add_spacer(height=4)
-                        dpg.add_checkbox(label="コピーを保存", tag="copy_when_save")
-                        dpg.add_spacer(height=4)
-                        dpg.add_checkbox(label="まとめて保存", tag="consolidate_save")
-                        dpg.add_spacer(height=4)
-                        dpg.add_button(
-                            label="保存",
-                            callback=on_click_save,
-                            user_data=config,
-                            tag="save_image",
-                        )
+                        dpg.add_spacer(height=6)
+                        dpg.add_separator()
+                        dpg.add_spacer(height=6)
+                        with dpg.group():
+                            dpg.add_text("画像読み込み", color=(180, 255, 200, 180))
+                            dpg.add_spacer(height=6)
+                            dpg.add_button(
+                                label="フォルダを開く",
+                                callback=on_click_open_folder,
+                                user_data=config,
+                            )
+                            dpg.add_spacer(height=4)
+                            dpg.add_checkbox(
+                                label="複数JANファイル: 全JANに表示", tag="some_jan"
+                            )
+
+                        dpg.add_spacer(height=6)
+                        dpg.add_separator()
+                        dpg.add_spacer(height=6)
+                        with dpg.group():
+                            dpg.add_text("JAN選択", color=(180, 255, 200, 180))
+                            dpg.add_spacer(height=6)
+                            dpg.add_checkbox(
+                                label="チェックONのみ表示",
+                                tag="show_checked_only",
+                                callback=on_toggle_show_checked_only,
+                                user_data=config,
+                            )
+                            with dpg.group():
+                                dpg.add_text("JAN一括選択")
+                                with dpg.group(horizontal=True):
+                                    dpg.add_button(
+                                        label="ON", callback=on_click_check_all_on
+                                    )
+                                    dpg.add_button(
+                                        label="OFF", callback=on_click_check_all_off
+                                    )
+                                    dpg.add_button(
+                                        label="反転", callback=on_click_check_invert
+                                    )
+
+                        dpg.add_spacer(height=6)
+                        dpg.add_separator()
+                        dpg.add_spacer(height=6)
+                        with dpg.group():
+                            dpg.add_text("保存", color=(180, 255, 200, 180))
+                            dpg.add_spacer(height=6)
+                            dpg.add_checkbox(label="コピーを保存", tag="copy_when_save")
+                            dpg.add_spacer(height=4)
+                            dpg.add_checkbox(
+                                label="まとめて保存", tag="consolidate_save"
+                            )
+                            dpg.add_spacer(height=4)
+                            dpg.add_button(
+                                label="保存",
+                                callback=on_click_save,
+                                user_data=config,
+                                tag="save_image",
+                            )
 
                 with dpg.child_window():
                     dpg.add_text("画像プレビュー")

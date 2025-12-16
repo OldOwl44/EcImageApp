@@ -5,6 +5,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from logging import getLogger
 from pathlib import Path
+from threading import Thread
+from typing import Any
 
 import ec_image.config.runtime_data as rd
 from ec_image.config.config import Settings
@@ -140,3 +142,96 @@ def save_current_layouts(
                 )
 
     save_logger.info(f"保存完了(リネーム): {save_root}")
+
+
+def build_save_tasks_snapshot(
+    *, save_root: Path, config: Settings, save_flat: bool
+) -> list[SaveTask]:
+    with rd.rd_lock:
+        _safe_mkdir(save_root)
+        reserved: set[str] = set()
+
+        tasks: list[SaveTask] = []
+        for jan, layout in rd.current_slot_layouts.items():
+            if not rd.jan_selected.get(jan, True):
+                continue
+            for slot, rec in layout.slots.items():
+                if rec is None:
+                    continue
+
+                src = rec.path
+                if not src.exists():
+                    save_logger.warning(f"保存元ファイルが存在しません: {src}")
+                    continue
+
+                name = _format_name(config, jan=jan, slot=slot, src=src)
+                dst = save_root / name if save_flat else save_root / jan / name
+
+                dst = _unique_path_reserved(dst, reserved)
+                tasks.append(SaveTask(src=src, dst=dst, jan=jan, slot=slot))
+
+    return tasks
+
+
+def start_save_worker(tasks: list[SaveTask], copy_when_save: bool) -> None:
+    rd.worker_cancel.clear()
+    rd.worker_generation += 1
+    gen = rd.worker_generation
+    rd.active_job_gen = gen
+
+    def worker():
+        try:
+            total = max(len(tasks), 1)
+
+            if copy_when_save:
+                for i, task in enumerate(tasks, 1):
+                    if rd.worker_cancel.is_set():
+                        return
+                    _safe_mkdir(task.dst.parent)
+                    shutil.copy2(task.src, task.dst)
+
+                    if i % 10 == 0 or i == total:
+                        rd.worker_queue.put(
+                            ("progress", (gen, i / total, f"保存 {i}/{total}"))
+                        )
+            else:
+                tasks_by_src: dict[Path, list[SaveTask]] = defaultdict(list)
+                for t in tasks:
+                    tasks_by_src[t.src].append(t)
+
+                done = 0
+                for src, src_tasks in tasks_by_src.items():
+                    if rd.worker_cancel.is_set():
+                        return
+                    src_tasks.sort(key=lambda x: (x.jan, x.slot))
+
+                    for t in src_tasks[:-1]:
+                        _safe_mkdir(t.dst.parent)
+                        shutil.copy2(src, t.dst)
+                        done += 1
+                        if done % 10 == 0 or done == total:
+                            rd.worker_queue.put(
+                                (
+                                    "progress",
+                                    (gen, done / total, f"保存 {done}/{total}"),
+                                )
+                            )
+
+                    last = src_tasks[-1]
+                    _safe_mkdir(last.dst.parent)
+                    try:
+                        shutil.move(src, last.dst)
+                    except Exception:
+                        shutil.copy2(src, last.dst)
+                    done += 1
+                    if done % 10 == 0 or done == total:
+                        rd.worker_queue.put(
+                            ("progress", (gen, done / total, f"保存 {done}/{total}"))
+                        )
+
+            rd.worker_queue.put(("save_done", (gen, None)))
+
+        except Exception as e:
+            rd.worker_queue.put(("error", (gen, repr(e))))
+
+    Thread(target=worker, daemon=True).start()

@@ -24,6 +24,7 @@ EcImageSortApp:
       - render.py
       - callback.py
       - save.py
+      - models.py
     - logging:
       - config.py
   - licenses:

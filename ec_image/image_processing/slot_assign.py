@@ -1,20 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Dict, List
-
-from ec_image.image_processing.image_loader import ImageRecord
-
-
-@dataclass(slots=True)
-class JanSlotLayout:
-    """
-    1JANグループ分のスロット割り当て状態を保持する
-    """
-
-    jan: str
-    slots: Dict[int, ImageRecord | None]
-    overflow: List[ImageRecord]
+from ec_image.image_processing.models import ImageRecord, JanSlotLayout
 
 
 def _parse_slot_index(

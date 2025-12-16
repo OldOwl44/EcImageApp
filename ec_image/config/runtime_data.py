@@ -1,7 +1,27 @@
-from pathlib import Path
+from __future__ import annotations
 
-from ec_image.image_processing.image_loader import ImageRecord
-from ec_image.image_processing.slot_assign import JanSlotLayout
+from pathlib import Path
+from queue import SimpleQueue
+from threading import Event, Lock
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from ec_image.image_processing.models import ImageRecord, JanSlotLayout
+
+# * ---- 非同期処理用変数 ---- *
+worker_queue: SimpleQueue[tuple[str, Any]] = SimpleQueue()
+busy: bool = False
+busy_title: str = ""
+busy_progress: float = 0.0
+busy_status: str = ""
+busy_can_cancel: bool = False
+needs_busy_hide: bool = False
+
+worker_cancel: Event = Event()
+worker_generation: int = 0
+rd_lock: Lock = Lock()
+
+active_job_gen: int | None = None
 
 empty_tex_tag: str = "tex::empty"
 
@@ -28,7 +48,8 @@ current_scan_root: Path | None = None
 
 texture_cache: dict[Path, int | str] = {}
 
-# Virtual scroll state
+# * ---- 仮想スクロール用変数 ---- *
+needs_preview_rebuild: bool = False
 virtual_first_index: int = 0
 virtual_row_map: dict[int, str] = {}
 virtual_initialized: bool = False
