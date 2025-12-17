@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from typing import Any, Callable
 
 import dearpygui.dearpygui as dpg
@@ -371,23 +372,34 @@ def update_right_column(config: Settings) -> None:
                 overflow_items.append((selected, rec))
 
         thumb_w, thumb_h = config.thumb_size
-        with dpg.group(parent="overflow_container", horizontal=True):
-            for jan, rec in overflow_items:
-                tex = get_thumbnail_texture(rec, config) or rd.empty_tex_tag
-                with dpg.group():
-                    btn = dpg.add_image_button(tex, width=thumb_w, height=thumb_h)
-                    dpg.add_text(rec.path.name, wrap=thumb_w)
-                    with dpg.drag_payload(
-                        parent=btn,
-                        payload_type="EC_SLOT",
-                        drag_data={
-                            "src": "overflow",
-                            "jan": jan,
-                            "path": str(rec.path),
-                        },
-                    ):
-                        dpg.add_image(tex, width=thumb_w, height=thumb_h)
-                    dpg.add_spacer(width=6)
+        gap = 6
+        per_row = _calc_items_per_row("right_column", thumb_w, gap=gap)
+
+        row_idx = -1
+        row_tag = ""
+        for i, (jan, rec) in enumerate(overflow_items):
+            if i % per_row == 0:
+                row_idx += 1
+                row_tag = f"overflow_container::row::{row_idx}"
+                dpg.add_group(parent="overflow_container", horizontal=True, tag=row_tag)
+
+            tex = get_thumbnail_texture(rec, config) or rd.empty_tex_tag
+
+            with dpg.group(parent=row_tag):
+                btn = dpg.add_image_button(tex, width=thumb_w,
+                                           height=thumb_h)
+                dpg.add_text(rec.path.name, wrap=thumb_w)
+                with dpg.drag_payload(
+                    parent=btn,
+                    payload_type="EC_SLOT",
+                    drag_data={
+                        "src": "overflow",
+                        "jan": jan,
+                        "path": str(rec.path),
+                    },
+                ):
+                    dpg.add_image(tex, width=thumb_w, height=thumb_h)
+                dpg.add_spacer(width=gap)
         return
 
     if not getattr(rd, "right_dirty_unassigned", True):
@@ -399,16 +411,45 @@ def update_right_column(config: Settings) -> None:
     dpg.delete_item("unassigned_container", children_only=True)
 
     thumb_w, thumb_h = config.thumb_size
-    with dpg.group(parent="unassigned_container", horizontal=True):
-        for rec in rd.current_no_key_records:
-            tex = get_thumbnail_texture(rec, config) or rd.empty_tex_tag
-            with dpg.group():
-                btn = dpg.add_image_button(tex, width=thumb_w, height=thumb_h)
-                dpg.add_text(rec.path.name, wrap=thumb_w)
-                with dpg.drag_payload(
-                    parent=btn,
-                    payload_type="EC_SLOT",
-                    drag_data={"src": "unassigned", "jan": None, "path": str(rec.path)},
-                ):
-                    dpg.add_image(tex, width=thumb_w, height=thumb_h)
-                dpg.add_spacer(width=6)
+    gap = 6
+    per_row = _calc_items_per_row("right_column", thumb_w, gap=gap)
+
+    row_idx = -1
+    row_tag = ""
+    for i, rec in enumerate(rd.current_no_key_records):
+        if i % per_row == 0:
+            row_idx += 1
+            row_tag = f"unassigned_container::row::{row_idx}"
+            dpg.add_group(parent="unassigned_container", horizontal=True, tag=row_tag)
+
+        tex = get_thumbnail_texture(rec, config) or rd.empty_tex_tag
+
+        with dpg.group(parent=row_tag):
+            btn = dpg.add_image_button(tex, width=thumb_w, height=thumb_h)
+            dpg.add_text(rec.path.name, wrap=thumb_w)
+            with dpg.drag_payload(
+                parent=btn,
+                payload_type="EC_SLOT",
+                drag_data={"src": "unassigned", "jan": None, "path": str(rec.path)},
+            ):
+                dpg.add_image(tex, width=thumb_w, height=thumb_h)
+            dpg.add_spacer(width=6)
+
+
+def _calc_items_per_row(container_tag: str, thumb_w: int, gap: int = 6) -> int:
+    try:
+        w = dpg.get_item_rect_size(container_tag)[0]
+    except Exception:
+        w = 0
+
+    if not w or w < thumb_w:
+        w = 400
+
+    per = int((w + gap) // (thumb_w + gap))
+    return max(per, 1)
+
+def _grid_begin(parent: str, idx: int) -> str:
+    return dpg.add_group(parent=parent, horizontal=True, tag=f"{parent}::row::{idx}")
+
+def _grid_add(parent_row: str, item_builder) -> None:
+    item_builder(parent_row)
