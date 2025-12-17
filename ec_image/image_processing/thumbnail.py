@@ -2,6 +2,7 @@ from logging import getLogger
 
 import dearpygui.dearpygui as dpg
 from PIL import Image
+from PIL.Image import Resampling
 
 import ec_image.config.runtime_data as rd
 from ec_image.config.config import Settings
@@ -26,9 +27,13 @@ def get_thumbnail_texture(record: ImageRecord, config: Settings) -> int | str:
             img = img.convert("RGBA")
             thumb_w, thumb_h = config.thumb_size
             img.thumbnail((thumb_w, thumb_h))
-            width, height = img.size
 
-            raw = img.tobytes()
+            canvas = Image.new("RGBA", (thumb_w, thumb_h), (255, 255, 255, 255))
+            x = (thumb_w - img.width) // 2
+            y = (thumb_h - img.height) // 2
+            canvas.paste(img, (x, y))
+            width, height = canvas.size
+            raw = canvas.tobytes()
     except Exception as e:
         thumb_logger.warning(f"サムネイル生成に失敗しました: {path} ({e})")
         rd.texture_cache[path] = 0

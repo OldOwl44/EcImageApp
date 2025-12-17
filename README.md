@@ -1,1 +1,5 @@
-- フォント "NOTONOTO-Regular" のライセンスは `licenses/fonts/LICENSE_NOTONOTO-Regular.txt` を参照してください（SIL OFL v1.1）。
+本アプリケーションはMITライセンスの下で提供されています。
+Copyright (c) 2025 Himewako
+
+本アプリケーションで使用されているサードパーティ製ライブラリは、
+それぞれのライセンスの下で提供されています。詳細は「licenses」ディレクトリを参照してください。
