@@ -14,6 +14,7 @@ from ec_image.image_processing.render import (
 )
 from ec_image.interface.window import build_main_window, hide_busy, on_slot_drop
 from ec_image.logging.config import LOGGING_CONFIG
+from ec_image.interface.theme import create_light_theme
 
 logging.config.dictConfig(LOGGING_CONFIG)
 logger = logging.getLogger("ec_image")
@@ -28,6 +29,9 @@ def main() -> None:
     try:
         # フォント登録
         font = register_fonts(project_root, config)
+        # テーマを適用
+        theme = create_light_theme()
+        dpg.bind_theme(theme)
 
         # テクスチャレジストリ作成
         with dpg.texture_registry(tag="texture_registry"):

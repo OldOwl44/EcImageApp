@@ -374,7 +374,7 @@ def build_main_window(config: Settings) -> int:
                     callback=on_click_busy_cancel,
                 )
 
-        with dpg.table(header_row=False, resizable=True):
+        with dpg.table(header_row=False, resizable=False):
             dpg.add_table_column(width_fixed=True, init_width_or_weight=300)
             dpg.add_table_column(width_stretch=True, init_width_or_weight=1)
             dpg.add_table_column(width_fixed=True, init_width_or_weight=400)
@@ -388,7 +388,7 @@ def build_main_window(config: Settings) -> int:
                         dpg.add_separator()
                         dpg.add_spacer(height=6)
                         with dpg.group():
-                            dpg.add_text("画像読み込み", color=(180, 255, 200, 180))
+                            dpg.add_text("画像読み込み", color=(95, 180, 45, 255))
                             dpg.add_spacer(height=6)
                             dpg.add_button(
                                 label="フォルダを開く",
@@ -404,7 +404,7 @@ def build_main_window(config: Settings) -> int:
                         dpg.add_separator()
                         dpg.add_spacer(height=6)
                         with dpg.group():
-                            dpg.add_text("JAN選択", color=(180, 255, 200, 180))
+                            dpg.add_text("JAN選択", color=(95, 180, 45, 255))
                             dpg.add_spacer(height=6)
                             dpg.add_checkbox(
                                 label="チェックONのみ表示",
@@ -429,7 +429,7 @@ def build_main_window(config: Settings) -> int:
                         dpg.add_separator()
                         dpg.add_spacer(height=6)
                         with dpg.group():
-                            dpg.add_text("保存", color=(180, 255, 200, 180))
+                            dpg.add_text("保存", color=(95, 180, 45, 255))
                             dpg.add_spacer(height=6)
                             dpg.add_checkbox(label="コピーを保存", tag="copy_when_save")
                             dpg.add_spacer(height=4)
@@ -446,6 +446,7 @@ def build_main_window(config: Settings) -> int:
 
                 with dpg.child_window():
                     dpg.add_text("画像プレビュー")
+                    dpg.add_spacer(height=6)
                     dpg.add_separator()
                     with dpg.child_window(
                         autosize_x=True,
