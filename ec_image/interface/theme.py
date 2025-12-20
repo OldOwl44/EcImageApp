@@ -14,7 +14,7 @@ def create_light_theme(tag="theme::light"):
             # ボタン
             dpg.add_theme_color(dpg.mvThemeCol_Button, (255, 237, 214, 255))
             dpg.add_theme_color(dpg.mvThemeCol_ButtonHovered, (255, 228, 189, 255))
-            dpg.add_theme_color(dpg.mvThemeCol_ButtonActive, (230, 218, 197))
+            dpg.add_theme_color(dpg.mvThemeCol_ButtonActive, (230, 218, 197, 255))
             # チェック/スライダー等のアクセント
             dpg.add_theme_color(dpg.mvThemeCol_CheckMark, (166, 255, 107, 255))
             dpg.add_theme_color(dpg.mvThemeCol_FrameBg, (204, 200, 196, 255))

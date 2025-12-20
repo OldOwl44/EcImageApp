@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     group_size: int = 20
     recursive_search: bool = True
     thumb_size: Annotated[Tuple[int, int], NoDecode] = (80, 80)
+    preview_size: Annotated[Tuple[int, int], NoDecode] = (1000, 1000)
 
     output_rename_format: str = "{key}_{frame}.jpg"
     frame_offset: int = 50
@@ -73,9 +74,22 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "thumb_size は '幅,高さ' の形式で指定してください。(例: 80,80)"
                 )
-            return (int(parts[0]), int(parts[1]))
+            return int(parts[0]), int(parts[1])
 
         raise ValueError(f"thumb_size の値を解決できませんでした: {v!r}")
+
+    @field_validator("preview_size", mode="before")
+    @classmethod
+    def split_preview_size(cls, v) -> Tuple[int, int]:
+        if isinstance(v, str):
+            parts = [p.strip() for p in v.split(",")]
+            if len(parts) != 2:
+                raise ValueError(
+                    "preview_size は '幅,高さ' の形式で指定してください。(例: 80,80)"
+                )
+            return int(parts[0]), int(parts[1])
+
+        raise ValueError(f"preview_size の値を解決できませんでした: {v!r}")
 
     model_config = SettingsConfigDict(env_file=env_path)  # type: ignore
 

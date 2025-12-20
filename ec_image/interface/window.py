@@ -99,8 +99,16 @@ def on_slot_drop(sender: int, app_data: Any) -> None:
     if not dpg.does_item_exist(sender):
         return
 
-    cfg = dpg.get_item_user_data(sender)
-    if not isinstance(cfg, Settings):
+    cfg_ud = dpg.get_item_user_data(sender)
+    cfg: Settings | None = None
+    if isinstance(cfg_ud, Settings):
+        cfg = cfg_ud
+    elif isinstance(cfg_ud, dict):
+        maybe = cfg_ud.get("config")
+        if isinstance(maybe, Settings):
+            cfg = maybe
+
+    if cfg is None:
         return
 
     window_logger.debug(f"on_slot_drop: sender={sender}, app_data={app_data}")
@@ -373,6 +381,21 @@ def build_main_window(config: Settings) -> int:
                     tag="busy_cancel_btn",
                     callback=on_click_busy_cancel,
                 )
+
+        with dpg.window(
+            tag="preview_modal",
+            modal=True,
+            show=False,
+            no_title_bar=False,
+            autosize=True,
+        ):
+            dpg.add_text("", tag="preview_title")
+            dpg.add_separator()
+            dpg.add_image(rd.empty_tex_tag, tag="preview_image")
+            dpg.add_button(
+                label="閉じる",
+                callback=lambda: dpg.configure_item("preview_modal", show=False),
+            )
 
         with dpg.table(header_row=False, resizable=False):
             dpg.add_table_column(width_fixed=True, init_width_or_weight=300)

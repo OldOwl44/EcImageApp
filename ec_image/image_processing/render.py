@@ -7,7 +7,7 @@ import dearpygui.dearpygui as dpg
 
 import ec_image.config.runtime_data as rd
 from ec_image.config.config import Settings
-from ec_image.image_processing.callback import on_toggle_jan_checkbox
+from ec_image.image_processing.callback import on_click_thumb, on_toggle_jan_checkbox
 from ec_image.image_processing.models import JanSlotLayout
 from ec_image.image_processing.thumbnail import get_thumbnail_texture
 
@@ -99,8 +99,9 @@ def _build_virtual_row(
                                     width=thumb_w,
                                     height=thumb_h,
                                     tag=slot_tag,
+                                    callback=on_click_thumb,
                                     drop_callback=drop_callback,
-                                    user_data=config,
+                                    user_data={"config": Settings, "path": str | None},
                                     payload_type="EC_SLOT",
                                 )
 
@@ -136,7 +137,15 @@ def _update_virtual_row_slots(
         if rec is not None:
             tex_tag = get_thumbnail_texture(rec, config) or rd.empty_tex_tag
 
-        dpg.configure_item(slot_tag, texture_tag=tex_tag)
+        old_ud = dpg.get_item_user_data(slot_tag)
+        cfg = None
+        if isinstance(old_ud, dict):
+            cfg = old_ud.get("config")
+        if not isinstance(cfg, Settings):
+            cfg = config
+
+        new_ud = {"config": cfg, "path": str(rec.path) if rec is not None else None}
+        dpg.configure_item(slot_tag, texture_tag=tex_tag, user_data=new_ud)
 
         # drag_payload は子要素として扱われるので毎回作り直す
         dpg.delete_item(slot_tag, children_only=True, slot=3)
@@ -306,8 +315,8 @@ def ensure_row_selected_theme() -> None:
 
     with dpg.theme(tag=ROW_SELECTED_THEME_TAG):
         with dpg.theme_component(dpg.mvChildWindow):
-            dpg.add_theme_color(dpg.mvThemeCol_ChildBg, (55, 65, 85, 120))
-            dpg.add_theme_color(dpg.mvThemeCol_Border, (180, 200, 255, 255))
+            dpg.add_theme_color(dpg.mvThemeCol_ChildBg, (231, 255, 217, 200))
+            dpg.add_theme_color(dpg.mvThemeCol_Border, (187, 255, 0, 200))
             dpg.add_theme_style(dpg.mvStyleVar_ChildBorderSize, 2)
 
 
@@ -386,8 +395,13 @@ def update_right_column(config: Settings) -> None:
             tex = get_thumbnail_texture(rec, config) or rd.empty_tex_tag
 
             with dpg.group(parent=row_tag):
-                btn = dpg.add_image_button(tex, width=thumb_w,
-                                           height=thumb_h)
+                btn = dpg.add_image_button(
+                    tex,
+                    width=thumb_w,
+                    height=thumb_h,
+                    callback=on_click_thumb,
+                    user_data=str(rec.path),
+                )
                 dpg.add_text(rec.path.name, wrap=thumb_w)
                 with dpg.drag_payload(
                     parent=btn,
@@ -425,7 +439,13 @@ def update_right_column(config: Settings) -> None:
         tex = get_thumbnail_texture(rec, config) or rd.empty_tex_tag
 
         with dpg.group(parent=row_tag):
-            btn = dpg.add_image_button(tex, width=thumb_w, height=thumb_h)
+            btn = dpg.add_image_button(
+                tex,
+                width=thumb_w,
+                height=thumb_h,
+                callback=on_click_thumb,
+                user_data=str(rec.path),
+            )
             dpg.add_text(rec.path.name, wrap=thumb_w)
             with dpg.drag_payload(
                 parent=btn,
@@ -448,8 +468,10 @@ def _calc_items_per_row(container_tag: str, thumb_w: int, gap: int = 6) -> int:
     per = int((w + gap) // (thumb_w + gap))
     return max(per, 1)
 
-def _grid_begin(parent: str, idx: int) -> str:
+
+def _grid_begin(parent: str, idx: int) -> int | str:
     return dpg.add_group(parent=parent, horizontal=True, tag=f"{parent}::row::{idx}")
+
 
 def _grid_add(parent_row: str, item_builder) -> None:
     item_builder(parent_row)

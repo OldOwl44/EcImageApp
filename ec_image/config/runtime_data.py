@@ -47,6 +47,7 @@ current_no_key_records: list[ImageRecord] = []
 current_scan_root: Path | None = None
 
 texture_cache: dict[Path, int | str] = {}
+preview_texture_cache: dict[tuple[Path, int, int], str] = {}
 
 # * ---- 仮想スクロール用変数 ---- *
 needs_preview_rebuild: bool = False
