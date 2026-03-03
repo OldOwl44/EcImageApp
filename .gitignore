@@ -7,6 +7,9 @@ __pycache__/
 .envs/*
 !.envs/.env.example
 
+# Docker
+.devcontainer/
+
 # VSCode
 .vscode/
 
@@ -14,11 +17,11 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# テスト用ダミー素材
-assets/sample_images/*
+# テスト関係
+tests/
+pytest.ini
 
 # その他
-test/
 *.log
 *.tmp
 *.bak
