@@ -26,4 +26,3 @@ pytest.ini
 *.tmp
 *.bak
 dist/
-.idea/
