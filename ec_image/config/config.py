@@ -11,24 +11,10 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from ec_image.config.paths import app_dir
 
+
 config_logger = getLogger(__name__)
 
-# * ----- 設定を読み込む env ファイルを決定する ----- *
-env = os.getenv("APP_ENV", "production").lower()
-env_file_map = {
-    "development": ".envs/.env.development",
-    "production": ".envs/.env.production",
-    "test": ".envs/.env.test",
-}
 
-base_dir = app_dir()
-env_path = base_dir / env_file_map.get(env, ".envs/.env")
-
-if not os.path.exists(env_path):
-    raise FileNotFoundError(f"環境ファイル '{env_path}' が見つかりません")
-
-
-# * ----- 設定読み込み用クラスを定義 ----- *
 class Settings(BaseSettings):
     app_env: str = "production"
     debug: bool = False
@@ -91,21 +77,35 @@ class Settings(BaseSettings):
 
         raise ValueError(f"preview_size の値を解決できませんでした: {v!r}")
 
-    model_config = SettingsConfigDict(env_file=env_path)  # type: ignore
 
+def load_config() -> Settings:
+    """環境設定を読み込んで Settings インスタンスを返す
 
-# * ----- 設定読み込みクラスをインスタンス化 ----- *
-try:
-    config = Settings()
-except FileNotFoundError as e:
-    config_logger.exception("環境ファイルの読み込みに失敗しました")
-    exit(1)
-except ValueError as e:
-    config_logger.exception("環境設定値に問題があります")
-    exit(1)
-except Exception as e:
-    config_logger.exception("予期せぬエラーが発生しました")
-    exit(1)
+    APP_ENV 環境変数に応じた .env ファイルを読み込む。
+    ファイルが存在しない場合や値が不正な場合は例外を発生させる。
+
+    Returns:
+        Settings インスタンス
+
+    Raises:
+        FileNotFoundError: env ファイルが存在しない場合
+        ValueError: 設定値が不正な場合
+    """
+
+    env = os.getenv("APP_ENV", "development").lower()
+    env_file_map = {
+        "development": ".envs/.env.development",
+        "production": ".envs/.env.production",
+        "test": ".envs/.env.test",
+    }
+
+    base_dir = app_dir()
+    env_path = base_dir / env_file_map.get(env, ".envs/.env")
+
+    if not os.path.exists(env_path):
+        raise FileNotFoundError(f"環境ファイル '{env_path}' が見つかりません")
+
+    return Settings(_env_file=str(env_path))  # type: ignore[call-arg]
 
 
 def logger_setup(logger: Logger) -> None:

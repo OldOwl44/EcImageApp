@@ -20,8 +20,8 @@ def get_thumbnail_texture(record: ImageRecord, config: Settings) -> int | str:
 
     path = record.path
 
-    if path in rd.texture_cache:
-        return rd.texture_cache[path]
+    if path in rd.texture.cache:
+        return rd.texture.cache[path]
 
     try:
         with Image.open(path) as img:
@@ -37,7 +37,7 @@ def get_thumbnail_texture(record: ImageRecord, config: Settings) -> int | str:
             raw = canvas.tobytes()
     except Exception as e:
         thumb_logger.warning(f"サムネイル生成に失敗しました: {path} ({e})")
-        rd.texture_cache[path] = 0
+        rd.texture.cache[path] = 0
         return 0
 
     data = [c / 255.0 for c in raw]
@@ -48,16 +48,13 @@ def get_thumbnail_texture(record: ImageRecord, config: Settings) -> int | str:
         width, height, data, tag=texture_tag, parent="texture_registry"
     )
 
-    rd.texture_cache[path] = texture_tag
+    rd.texture.cache[path] = texture_tag
     return texture_tag
 
 
 def get_preview_texture(path: Path, *, max_w=1000, max_h=1000) -> str:
     key = (path, max_w, max_h)
-    cache = getattr(rd, "preview_texture_cache", None)
-    if cache is None:
-        rd.preview_texture_cache = {}
-        cache = rd.preview_texture_cache
+    cache = rd.texture.preview_cache
 
     if key in cache:
         return cache[key]

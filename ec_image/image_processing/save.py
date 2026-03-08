@@ -80,8 +80,8 @@ def save_current_layouts(
     reserved: set[str] = set()
 
     tasks: list[SaveTask] = []
-    for jan, layout in rd.current_slot_layouts.items():
-        if not rd.jan_selected.get(jan, True):
+    for jan, layout in rd.scan.current_slot_layouts.items():
+        if not rd.scan.jan_selected.get(jan, True):
             continue
         for slot, rec in layout.slots.items():
             if rec is None:
@@ -152,8 +152,8 @@ def build_save_tasks_snapshot(
         reserved: set[str] = set()
 
         tasks: list[SaveTask] = []
-        for jan, layout in rd.current_slot_layouts.items():
-            if not rd.jan_selected.get(jan, True):
+        for jan, layout in rd.scan.current_slot_layouts.items():
+            if not rd.scan.jan_selected.get(jan, True):
                 continue
             for slot, rec in layout.slots.items():
                 if rec is None:
@@ -174,10 +174,10 @@ def build_save_tasks_snapshot(
 
 
 def start_save_worker(tasks: list[SaveTask], copy_when_save: bool) -> None:
-    rd.worker_cancel.clear()
-    rd.worker_generation += 1
-    gen = rd.worker_generation
-    rd.active_job_gen = gen
+    rd.worker.cancel.clear()
+    rd.worker.generation += 1
+    gen = rd.worker.generation
+    rd.worker.active_job_gen = gen
 
     def worker():
         try:
@@ -185,13 +185,13 @@ def start_save_worker(tasks: list[SaveTask], copy_when_save: bool) -> None:
 
             if copy_when_save:
                 for i, task in enumerate(tasks, 1):
-                    if rd.worker_cancel.is_set():
+                    if rd.worker.cancel.is_set():
                         return
                     _safe_mkdir(task.dst.parent)
                     shutil.copy2(task.src, task.dst)
 
                     if i % 10 == 0 or i == total:
-                        rd.worker_queue.put(
+                        rd.worker.queue.put(
                             ("progress", (gen, i / total, f"保存 {i}/{total}"))
                         )
             else:
@@ -201,7 +201,7 @@ def start_save_worker(tasks: list[SaveTask], copy_when_save: bool) -> None:
 
                 done = 0
                 for src, src_tasks in tasks_by_src.items():
-                    if rd.worker_cancel.is_set():
+                    if rd.worker.cancel.is_set():
                         return
                     src_tasks.sort(key=lambda x: (x.jan, x.slot))
 
@@ -210,7 +210,7 @@ def start_save_worker(tasks: list[SaveTask], copy_when_save: bool) -> None:
                         shutil.copy2(src, t.dst)
                         done += 1
                         if done % 10 == 0 or done == total:
-                            rd.worker_queue.put(
+                            rd.worker.queue.put(
                                 (
                                     "progress",
                                     (gen, done / total, f"保存 {done}/{total}"),
@@ -225,13 +225,13 @@ def start_save_worker(tasks: list[SaveTask], copy_when_save: bool) -> None:
                         shutil.copy2(src, last.dst)
                     done += 1
                     if done % 10 == 0 or done == total:
-                        rd.worker_queue.put(
+                        rd.worker.queue.put(
                             ("progress", (gen, done / total, f"保存 {done}/{total}"))
                         )
 
-            rd.worker_queue.put(("save_done", (gen, None)))
+            rd.worker.queue.put(("save_done", (gen, None)))
 
         except Exception as e:
-            rd.worker_queue.put(("error", (gen, repr(e))))
+            rd.worker.queue.put(("error", (gen, repr(e))))
 
     Thread(target=worker, daemon=True).start()

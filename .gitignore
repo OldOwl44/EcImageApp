@@ -21,7 +21,12 @@ Thumbs.db
 tests/
 pytest.ini
 
+# Claude
+.claude/
+refactoring/
+
 # その他
+logs/
 *.log
 *.tmp
 *.bak

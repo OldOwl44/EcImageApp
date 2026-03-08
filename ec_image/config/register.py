@@ -5,6 +5,7 @@ import dearpygui.dearpygui as dpg
 import ec_image.config.runtime_data as rd
 from ec_image.config.config import Settings
 from ec_image.config.paths import app_dir
+from ec_image.interface import tags as Tags
 
 
 def register_fonts(project_root: Path, config: Settings) -> int:
@@ -37,5 +38,7 @@ def register_empty_texture() -> None:
     配置する画像のないスロット用のダミーテクスチャを作成し、登録する
     """
     dpg.add_static_texture(
-        1, 1, [0.85, 0.85, 0.85, 0.7], tag=rd.empty_tex_tag, parent="texture_registry"
+        1, 1, [0.85, 0.85, 0.85, 0.7],
+        tag=rd.texture.empty_tag,
+        parent=Tags.TEXTURE_REGISTRY,
     )
