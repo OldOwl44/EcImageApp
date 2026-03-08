@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import math
 from typing import Any, Callable
 
 import dearpygui.dearpygui as dpg
@@ -453,11 +452,3 @@ def _calc_items_per_row(container_tag: str, thumb_w: int, gap: int = 6) -> int:
 
     per = int((w + gap) // (thumb_w + gap))
     return max(per, 1)
-
-
-def _grid_begin(parent: str, idx: int) -> int | str:
-    return dpg.add_group(parent=parent, horizontal=True, tag=f"{parent}::row::{idx}")
-
-
-def _grid_add(parent_row: str, item_builder) -> None:
-    item_builder(parent_row)

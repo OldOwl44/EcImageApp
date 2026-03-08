@@ -2,17 +2,12 @@ from __future__ import annotations
 
 import os
 import re
-from logging import DEBUG, FileHandler, Logger, getLogger
-from logging.handlers import RotatingFileHandler
 from typing import Annotated, List, Set, Tuple
 
 from pydantic import field_validator
-from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode
 
 from ec_image.config.paths import app_dir
-
-
-config_logger = getLogger(__name__)
 
 
 class Settings(BaseSettings):
@@ -20,7 +15,6 @@ class Settings(BaseSettings):
     debug: bool = False
 
     fonts_dir: str = "assets/fonts"
-    image_dir: str = "assets"
 
     image_extensions: Annotated[List[str], NoDecode] = [".jpg"]
     group_size: int = 20
@@ -106,12 +100,3 @@ def load_config() -> Settings:
         raise FileNotFoundError(f"環境ファイル '{env_path}' が見つかりません")
 
     return Settings(_env_file=str(env_path))  # type: ignore[call-arg]
-
-
-def logger_setup(logger: Logger) -> None:
-    logger.setLevel(DEBUG)
-    f_handler = RotatingFileHandler(
-        "./log/application.log", maxBytes=4000, backupCount=10
-    )
-    if not any(isinstance(h, FileHandler) for h in logger.handlers):
-        logger.addHandler(f_handler)

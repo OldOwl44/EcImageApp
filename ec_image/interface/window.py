@@ -20,7 +20,6 @@ from ec_image.image_processing.callback import (
     on_toggle_show_checked_only,
 )
 from ec_image.image_processing.image_loader import start_scan_worker
-from ec_image.image_processing.models import ImageRecord
 from ec_image.image_processing.render import refresh_virtual_row_for_jan
 from ec_image.image_processing.save import build_save_tasks_snapshot, start_save_worker
 from ec_image.interface import tags as Tags

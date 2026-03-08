@@ -22,39 +22,6 @@ from ec_image.image_processing.slot_assign import assign_slots_for_jan
 loader_logger = getLogger(__name__)
 
 
-def scan_images(root: Path, config: Settings) -> list[ImageRecord]:
-    """
-    選択ディレクトリ配下を再帰的に走査し、
-    - 拡張子フィルタ
-    - サイズフィルタ
-    を通過したものだけ ImageRecord として返す
-    """
-    allowed_exts = config.image_extensions
-    records: list[ImageRecord] = []
-
-    for p in root.rglob("*"):
-        if not p.is_file():
-            continue
-
-        if p.suffix.lower() not in allowed_exts:
-            continue
-
-        try:
-            with Image.open(p) as img:
-                width, height = img.size
-        except Exception as e:
-            loader_logger.warning(f"画像を開けませんでした: {p} ({e})")
-            continue
-
-        if width < MIN_WIDTH or height < MIN_HEIGHT:
-            continue
-
-        keys = extract_jan_keys(p)
-        records.append(ImageRecord(path=p, width=width, height=height, keys=keys))
-
-    return records
-
-
 def group_by_jan_for_preview(
     records: Iterable[ImageRecord],
     some_jan: bool,

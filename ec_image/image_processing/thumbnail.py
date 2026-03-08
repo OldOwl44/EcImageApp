@@ -8,6 +8,7 @@ from PIL.Image import Resampling
 import ec_image.config.runtime_data as rd
 from ec_image.config.config import Settings
 from ec_image.image_processing.models import ImageRecord
+from ec_image.interface import tags as Tags
 
 thumb_logger = getLogger(__name__)
 
@@ -45,7 +46,7 @@ def get_thumbnail_texture(record: ImageRecord, config: Settings) -> int | str:
     texture_tag = f"tex::{hash(path)}"
 
     dpg.add_static_texture(
-        width, height, data, tag=texture_tag, parent="texture_registry"
+        width, height, data, tag=texture_tag, parent=Tags.TEXTURE_REGISTRY
     )
 
     rd.texture.cache[path] = texture_tag
@@ -74,7 +75,7 @@ def get_preview_texture(path: Path, *, max_w=1000, max_h=1000) -> str:
 
         data = [c / 255.0 for c in raw]
         tex_tag = f"tex::preview{hash(key)}"
-        dpg.add_static_texture(canvas.width, canvas.height, data, tag=tex_tag, parent="texture_registry")
+        dpg.add_static_texture(canvas.width, canvas.height, data, tag=tex_tag, parent=Tags.TEXTURE_REGISTRY)
 
     cache[key] = tex_tag
     return tex_tag
