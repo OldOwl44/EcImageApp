@@ -8,15 +8,15 @@ from typing import Iterable
 
 from PIL import Image
 
-import ec_image.config.runtime_data as rd
+import ec_image.state.runtime_data as rd
 from ec_image.config.config import Settings
-from ec_image.image_processing.models import (
+from ec_image.domain.models import (
     MIN_HEIGHT,
     MIN_WIDTH,
     ImageRecord,
     extract_jan_keys,
 )
-from ec_image.image_processing.slot_assign import assign_slots_for_jan
+from ec_image.domain.slot_assign import assign_slots_for_jan
 
 
 loader_logger = getLogger(__name__)

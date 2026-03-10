@@ -8,7 +8,7 @@ from pathlib import Path
 from threading import Thread
 from typing import Any
 
-import ec_image.config.runtime_data as rd
+import ec_image.state.runtime_data as rd
 from ec_image.config.config import Settings
 
 save_logger = getLogger(__name__)

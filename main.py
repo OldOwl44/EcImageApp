@@ -2,17 +2,17 @@ import logging.config
 from pathlib import Path
 
 import dearpygui.dearpygui as dpg
-import ec_image.config.runtime_data as rd
+import ec_image.state.runtime_data as rd
 from ec_image.application.worker_bus import pump_worker_messages
 from ec_image.config.config import load_config
-from ec_image.config.register import register_empty_texture, register_fonts
-from ec_image.image_processing.render import (
+from ec_image.interface import tags as Tags
+from ec_image.interface.register import register_empty_texture, register_fonts
+from ec_image.interface.render import (
     init_virtual_preview,
     update_checked_jan_list_panel,
     update_right_column,
     update_virtual_preview,
 )
-from ec_image.interface import tags as Tags
 from ec_image.interface.theme import create_light_theme
 from ec_image.interface.window import build_main_window, hide_busy, on_slot_drop
 from ec_image.logging.config import LOGGING_CONFIG

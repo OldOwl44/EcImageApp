@@ -2,7 +2,7 @@ from pathlib import Path
 
 import dearpygui.dearpygui as dpg
 
-import ec_image.config.runtime_data as rd
+import ec_image.state.runtime_data as rd
 from ec_image.application import jan_filter
 from ec_image.image_processing.thumbnail import get_preview_texture
 from ec_image.interface import tags as Tags

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import ec_image.config.runtime_data as rd
+import ec_image.state.runtime_data as rd
 
 def rebuild_visible_jans(show_checked_only: bool) -> None:
     """JAN表示フィルタを更新する

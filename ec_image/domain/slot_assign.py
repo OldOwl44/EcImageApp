@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from ec_image.image_processing.models import ImageRecord, JanSlotLayout
+from ec_image.domain.models import ImageRecord, JanSlotLayout
 
 
 def _parse_slot_index(

@@ -26,7 +26,7 @@ pytest.ini
 refactoring/
 
 # その他
-logs/
+log/
 *.log
 *.tmp
 *.bak

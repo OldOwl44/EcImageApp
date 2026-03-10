@@ -5,9 +5,9 @@ import dearpygui.dearpygui as dpg
 from PIL import Image
 from PIL.Image import Resampling
 
-import ec_image.config.runtime_data as rd
+import ec_image.state.runtime_data as rd
 from ec_image.config.config import Settings
-from ec_image.image_processing.models import ImageRecord
+from ec_image.domain.models import ImageRecord
 from ec_image.interface import tags as Tags
 
 thumb_logger = getLogger(__name__)

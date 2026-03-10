@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import dearpygui.dearpygui as dpg
 
-import ec_image.config.runtime_data as rd
+import ec_image.state.runtime_data as rd
 from ec_image.application.jan_filter import rebuild_visible_jans
 from ec_image.config.config import Settings
 from ec_image.interface import tags as Tags

@@ -7,7 +7,7 @@ from threading import Event, Lock
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from ec_image.image_processing.models import ImageRecord, JanSlotLayout
+    from ec_image.domain.models import ImageRecord, JanSlotLayout
 
 
 @dataclass

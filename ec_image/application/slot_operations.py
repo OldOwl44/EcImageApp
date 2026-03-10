@@ -3,8 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import ec_image.config.runtime_data as rd
-from ec_image.image_processing.models import ImageRecord
+import ec_image.state.runtime_data as rd
+from ec_image.domain.models import ImageRecord
 
 
 def find_and_remove_from_slots(

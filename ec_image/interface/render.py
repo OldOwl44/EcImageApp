@@ -4,13 +4,13 @@ from typing import Any, Callable
 
 import dearpygui.dearpygui as dpg
 
-import ec_image.config.runtime_data as rd
+import ec_image.state.runtime_data as rd
 from ec_image.application import slot_operations
 from ec_image.config.config import Settings
-from ec_image.image_processing.callback import on_click_thumb, on_toggle_jan_checkbox
-from ec_image.image_processing.models import JanSlotLayout
+from ec_image.domain.models import JanSlotLayout
 from ec_image.image_processing.thumbnail import get_thumbnail_texture
 from ec_image.interface import tags as Tags
+from ec_image.interface.callback import on_click_thumb, on_toggle_jan_checkbox
 
 
 def _row_tag(row_index: int) -> str:
