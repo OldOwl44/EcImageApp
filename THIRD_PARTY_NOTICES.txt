@@ -1,0 +1,73 @@
+Third-Party Notices / サードパーティ通知
+=========================================
+
+このソフトウェアは以下のサードパーティ製コンポーネントを使用しています。
+各ライセンス本文は "licenses/" ディレクトリに収録されています。
+
+This software includes components from the following third-party projects.
+License texts are provided in the "licenses/" directory.
+
+---
+
+[ランタイムコンポーネント / Runtime Components]
+
+1. Python 3.11
+   License : Python Software Foundation License Version 2
+   Source  : https://www.python.org/
+   File    : licenses/language/LICENSE_PYTHON.txt
+
+2. Tcl/Tk
+   License : Tcl/Tk License
+   Source  : https://www.tcl.tk/
+   File    : licenses/library/LICENSE_TclTk.txt
+
+3. DearPyGui
+   License : MIT License
+   Source  : https://github.com/hoffstadt/DearPyGui
+   File    : licenses/library/LICENSE_DearPyGui.txt
+
+4. Pillow
+   License : Historical Permission Notice and Disclaimer (HPND)
+   Source  : https://python-pillow.org/
+   File    : licenses/library/LICENSE_Pillow.txt
+
+5. pydantic
+   License : MIT License
+   Source  : https://github.com/pydantic/pydantic
+   File    : licenses/library/LICENSE_pydantic.txt
+
+6. pydantic-settings
+   License : MIT License
+   Source  : https://github.com/pydantic/pydantic-settings
+   File    : licenses/library/LICENSE_pydantic-settings.txt
+
+7. python-dotenv
+   License : BSD 3-Clause License
+   Source  : https://github.com/theskumar/python-dotenv
+   File    : licenses/library/LICENSE_python-dotenv.txt
+
+---
+
+[フォント / Font]
+
+8. NOTONOTO-Regular (Font)
+   License   : SIL Open Font License 1.1
+   Copyright : Copyright (c) 2024 Yuko Otawara, with Reserved Font Name "NOTONOTO"
+   File      : licenses/fonts/LICENSE_NOTONOTO-Regular.txt
+
+---
+
+[ビルドツール / Build Tool]
+
+9. Nuitka v2.8.9
+   このソフトウェアは Nuitka v2.8.9 を使用してコンパイルされています。
+   Nuitka v2.8.9 は Apache License, Version 2.0 のもとで提供されています。
+   コンパイル済みバイナリには Nuitka 由来のランタイムコンポーネントが含まれる場合があります。
+
+   This software was compiled using Nuitka v2.8.9.
+   Nuitka v2.8.9 is licensed under the Apache License, Version 2.0.
+   The compiled binary may include Nuitka runtime components.
+
+   License : Apache License, Version 2.0
+   Source  : https://github.com/Nuitka/Nuitka/tree/2.8.9
+   File    : licenses/library/LICENSE_Nuitka-Apache-2.0.txt
