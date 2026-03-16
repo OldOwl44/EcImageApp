@@ -86,7 +86,7 @@ def load_config() -> Settings:
         ValueError: 設定値が不正な場合
     """
 
-    env = os.getenv("APP_ENV", "development").lower()
+    env = os.getenv("APP_ENV", "production").lower()
     env_file_map = {
         "development": ".envs/.env.development",
         "production": ".envs/.env.production",
