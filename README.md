@@ -76,7 +76,7 @@ JANコードを持たない画像や、スロットに配置しきれなかっ�
 
 ### インストール
 
-[Releases](https://github.com/Himewako/EcImageSortApp/releases) ページから zip ファイルをダウンロードし、任意の場所に展開してください。
+[Releases](https://github.com/OldOwl44/EcImageApp/releases) ページから zip ファイルをダウンロードし、任意の場所に展開してください。
 
 `EcImageApp.exe` がアプリの実行ファイルなので、以下の様にすると使用しやすいと思います。
 - ショートカットを任意の場所に配置
